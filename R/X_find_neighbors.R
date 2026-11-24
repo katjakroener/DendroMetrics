@@ -225,7 +225,7 @@ identify_proximity_neighbors <- function(
   sample_trees <- sample_data$TreeID
 
   #loop through sample trees
-  for (i in 1:length(sample_trees)) {
+  for (i in seq_along(sample_trees)) {
     # #get focal tree coordinates
     # focal_id <- sample_trees[i]
     # x0 <- sample_data$offset_x[sample_data$TreeID == focal_id] +

@@ -12,42 +12,50 @@
 # -----------------------------
 # UI
 # -----------------------------
-ui <- fluidPage(
-  titlePanel("Crown Base Height Annotation"),
-  sidebarLayout(
-    sidebarPanel(
-      strong("Current tree:"),
-      textOutput("current_tree"),
-      br(),
+run_cbh_annotation <- function(read_path, tree_files, overwrite = FALSE) {
+  if (!length(tree_files) || any(!file.exists(tree_files))) stop("Provide existing normalized tree files.")
+  tree_files <- normalizePath(tree_files, winslash = "/", mustWork = TRUE)
+  ids <- sub("_norm$", "", tools::file_path_sans_ext(basename(tree_files)))
+  if (anyDuplicated(ids)) stop("Duplicate annotation tree IDs.")
+  img_dir <- file.path(read_path, "cbh_annotation_images")
+  targets <- c(file.path(read_path, "crown_base_heights.csv"), file.path(img_dir, paste0(ids, ".html")))
+  if (!overwrite && any(file.exists(targets))) stop("Annotation output already exists; use a fresh working copy or explicitly set overwrite = TRUE.")
+  ui <- shiny::fluidPage(
+  shiny::titlePanel("Crown Base Height Annotation"),
+  shiny::sidebarLayout(
+    shiny::sidebarPanel(
+      shiny::strong("Current tree:"),
+      shiny::textOutput("current_tree"),
+      shiny::br(),
 
-      strong("Last clicked height (Z):"),
-      textOutput("last_clicked"),
-      helpText(
+      shiny::strong("Last clicked height (Z):"),
+      shiny::textOutput("last_clicked"),
+      shiny::helpText(
         "Click → 1 = CBH, 2 = Stem height (SH), 3 = SCBH, 4 = Dead branch zone height (DBZH), 5 = save & next, z = undo"
       ),
-      br(),
+      shiny::br(),
 
-      actionButton("save_next", "Save & next tree"),
-      br(),
-      br(),
+      shiny::actionButton("save_next", "Save & next tree"),
+      shiny::br(),
+      shiny::br(),
 
-      strong("Confirmed heights (Z):"),
-      textOutput("selected_z"),
-      hr(),
+      shiny::strong("Confirmed heights (Z):"),
+      shiny::textOutput("selected_z"),
+      shiny::hr(),
 
-      strong("Saved results:"),
+      shiny::strong("Saved results:"),
       DT::dataTableOutput("results_table"),
-      hr(),
+      shiny::hr(),
 
-      textInput("filename", "Save file name:", value = "crown_base_heights"),
-      actionButton("save_file", "Save results to file")
+      shiny::textInput("filename", "Save file name:", value = "crown_base_heights"),
+      shiny::actionButton("save_file", "Save results to file")
     ),
-    mainPanel(
-      plotlyOutput("tree_plot", height = "1000px")
+    shiny::mainPanel(
+      plotly::plotlyOutput("tree_plot", height = "1000px")
     )
   ),
 
-  tags$script(HTML(
+  shiny::tags$script(shiny::HTML(
     "document.addEventListener('keydown', function(e) {
   if (['1','2','3','4','5','z','Z', 'x', 'X'].includes(e.key)) {
     Shiny.setInputValue('key_press', e.key, {priority: 'event'});
@@ -72,20 +80,22 @@ ui <- fluidPage(
 #'
 #' @examples
 server <- function(input, output, session) {
-  img_dir <- paste0(read_path, "cbh_annotation_images")
+  img_dir <- file.path(read_path, "cbh_annotation_images")
   if (!dir.exists(img_dir)) {
     dir.create(img_dir, recursive = TRUE)
   }
 
-  values <- reactiveValues(
+  values <- shiny::reactiveValues(
     tree_index = 1,
+    session_snapshots = character(),
+    session_csv = character(),
     last_clicked_z = NULL,
     cbh = NULL,
     sh = NULL,
     scbh = NULL,
     dbzh = NULL,
     last_confirmed = NULL,
-    results = tibble(
+    results = tibble::tibble(
       TreeID = character(),
       tree_height = numeric(),
       cbh = numeric(),
@@ -100,20 +110,20 @@ server <- function(input, output, session) {
   # -----------------------------
   # Reactive tree data
   # -----------------------------
-  #current_tree_data <- reactive({
-  #  tree_list_downsampled[[values$tree_index]]@data
+  #current_tree_data <- shiny::reactive({
+  #  tree_files[[values$tree_index]]@data
   #})
 
-  current_tree_data <- reactive({
-    req(tree_files)
+  current_tree_data <- shiny::reactive({
+    shiny::req(tree_files)
 
     file <- tree_files[values$tree_index]
 
-    las <- readLAS(file, select = "xyz") # read only needed columns
+    las <- lidR::readLAS(file, select = "xyz") # read only needed columns
 
     # ---- Rough downsampling (max 50k points) ----
     max_pts <- 50000
-    n <- npoints(las)
+    n <- lidR::npoints(las)
 
     if (n > max_pts) {
       las <- las[sample(seq_len(n), max_pts)]
@@ -129,15 +139,15 @@ server <- function(input, output, session) {
   })
 
   #remove _norm suffix if present
-  current_tree_id <- reactive({
+  current_tree_id <- shiny::reactive({
     gsub("\\_norm$", "", tree_ids[values$tree_index])
   })
 
-  output$current_tree <- renderText({
+  output$current_tree <- shiny::renderText({
     current_tree_id()
   })
 
-  current_tree_height <- reactive({
+  current_tree_height <- shiny::reactive({
     df <- current_tree_data()
     max(df$Z, na.rm = TRUE) - min(df$Z, na.rm = TRUE)
   })
@@ -146,7 +156,7 @@ server <- function(input, output, session) {
   # Plot
   # -----------------------------
 
-  tree_plot_obj <- reactive({
+  tree_plot_obj <- shiny::reactive({
     values$last_clicked_z
     values$cbh
     values$sh
@@ -167,8 +177,7 @@ server <- function(input, output, session) {
     yrange2 <- range(df$Y, na.rm = TRUE)
 
     add_hline <- function(p, Z, color, dash, xrange_local) {
-      p %>%
-        add_trace(
+      plotly::add_trace(p,
           x = c(xrange_local[1], xrange_local[2]),
           y = c(Z, Z),
           type = "scattergl",
@@ -179,7 +188,7 @@ server <- function(input, output, session) {
         )
     }
 
-    p1 <- plot_ly(
+    p1 <- plotly::plot_ly(
       df,
       x = ~X,
       y = ~Z,
@@ -210,7 +219,7 @@ server <- function(input, output, session) {
       p1 <- add_hline(p1, values$dbzh, "purple", "dash", xrange)
     }
 
-    p2 <- plot_ly(
+    p2 <- plotly::plot_ly(
       df,
       x = ~Y,
       y = ~Z,
@@ -240,8 +249,7 @@ server <- function(input, output, session) {
       p2 <- add_hline(p2, values$dbzh, "purple", "dash", yrange2)
     }
 
-    subplot(p1, p2, nrows = 1, shareY = TRUE) %>%
-      layout(
+    plotly::layout(plotly::subplot(p1, p2, nrows = 1, shareY = TRUE),
         xaxis = list(title = "X (m)", range = xrange, autorange = FALSE),
         xaxis2 = list(title = "Y (m)", range = yrange2, autorange = FALSE),
         yaxis = list(
@@ -254,21 +262,21 @@ server <- function(input, output, session) {
       )
   })
 
-  output$tree_plot <- renderPlotly({
+  output$tree_plot <- plotly::renderPlotly({
     tree_plot_obj()
   })
 
   # -----------------------------
   # Click capture
   # -----------------------------
-  observeEvent(event_data("plotly_click", source = "A"), {
-    click <- event_data("plotly_click", source = "A")
+  shiny::observeEvent(plotly::event_data("plotly_click", source = "A"), {
+    click <- plotly::event_data("plotly_click", source = "A")
     if (!is.null(click$y)) {
       values$last_clicked_z <- click$y
     }
   })
 
-  output$last_clicked <- renderText({
+  output$last_clicked <- shiny::renderText({
     ifelse(
       is.null(values$last_clicked_z),
       "NA",
@@ -279,7 +287,7 @@ server <- function(input, output, session) {
   # -----------------------------
   # Keyboard controls
   # -----------------------------
-  observeEvent(input$key_press, {
+  shiny::observeEvent(input$key_press, {
     # --- Confirm CBH ---
     if (input$key_press == "1" && !is.null(values$last_clicked_z)) {
       values$cbh <- values$last_clicked_z
@@ -310,15 +318,17 @@ server <- function(input, output, session) {
 
     # --- Save & next tree ---
     if (input$key_press == "5") {
-      values$results <- bind_rows(
+      if (current_tree_id() %in% values$results$TreeID) { shiny::showNotification("Tree already saved", type = "warning"); return() }
+      if (!overwrite && !current_tree_id() %in% values$session_snapshots && file.exists(file.path(img_dir, paste0(current_tree_id(), ".html")))) { shiny::showNotification("Snapshot exists; not overwritten", type = "error"); return() }
+      values$results <- dplyr::bind_rows(
         values$results,
-        tibble(
+        tibble::tibble(
           TreeID = current_tree_id(),
           tree_height = current_tree_height(),
-          cbh = values$cbh,
-          sh = values$sh,
-          scbh = values$scbh,
-          dbzh = values$dbzh
+          cbh = if (is.null(values$cbh)) NA_real_ else values$cbh,
+          sh = if (is.null(values$sh)) NA_real_ else values$sh,
+          scbh = if (is.null(values$scbh)) NA_real_ else values$scbh,
+          dbzh = if (is.null(values$dbzh)) NA_real_ else values$dbzh
         )
       )
 
@@ -330,6 +340,7 @@ server <- function(input, output, session) {
         file = html_file,
         selfcontained = FALSE
       )
+      values$session_snapshots <- unique(c(values$session_snapshots, current_tree_id()))
 
       # reset values
       values$cbh <- NULL
@@ -381,16 +392,16 @@ server <- function(input, output, session) {
 
     # --- Undo ---
     if (tolower(input$key_press) == "z") {
-      if (values$last_confirmed == "cbh") {
+      if (identical(values$last_confirmed, "cbh")) {
         values$cbh <- NULL
       }
-      if (values$last_confirmed == "sh") {
+      if (identical(values$last_confirmed, "sh")) {
         values$sh <- NULL
       }
-      if (values$last_confirmed == "scbh") {
+      if (identical(values$last_confirmed, "scbh")) {
         values$scbh <- NULL
       }
-      if (values$last_confirmed == "dbzh") {
+      if (identical(values$last_confirmed, "dbzh")) {
         values$dbzh <- NULL
       }
       values$last_confirmed <- NULL
@@ -400,7 +411,7 @@ server <- function(input, output, session) {
   # -----------------------------
   # Outputs
   # -----------------------------
-  output$selected_z <- renderText({
+  output$selected_z <- shiny::renderText({
     paste0(
       "CBH: ",
       ifelse(
@@ -427,8 +438,8 @@ server <- function(input, output, session) {
 
   output$results_table <- DT::renderDataTable(
     {
-      values$results %>%
-        dplyr::mutate(dplyr::across(where(is.numeric), ~ round(.x, 2)))
+      values$results |>
+        dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ round(.x, 2)))
     },
     options = list(
       scrollX = TRUE,
@@ -438,18 +449,20 @@ server <- function(input, output, session) {
     )
   )
 
-  observeEvent(input$save_next, {
-    req(values$cbh)
+  shiny::observeEvent(input$save_next, {
+    shiny::req(values$cbh)
+    if (current_tree_id() %in% values$results$TreeID) { shiny::showNotification("Tree already saved", type = "warning"); return() }
+    if (!overwrite && !current_tree_id() %in% values$session_snapshots && file.exists(file.path(img_dir, paste0(current_tree_id(), ".html")))) { shiny::showNotification("Snapshot exists; not overwritten", type = "error"); return() }
 
-    values$results <- bind_rows(
+    values$results <- dplyr::bind_rows(
       values$results,
-      tibble(
+      tibble::tibble(
         TreeID = current_tree_id(),
         tree_height = round(current_tree_height(), 2),
         cbh = round(values$cbh, 2),
-        sh = round(values$sh, 2),
-        scbh = round(values$scbh, 2),
-        dbzh = round(values$dbzh, 2)
+        sh = if (is.null(values$sh)) NA_real_ else round(values$sh, 2),
+        scbh = if (is.null(values$scbh)) NA_real_ else round(values$scbh, 2),
+        dbzh = if (is.null(values$dbzh)) NA_real_ else round(values$dbzh, 2)
       )
     )
 
@@ -461,6 +474,7 @@ server <- function(input, output, session) {
       file = html_file,
       selfcontained = TRUE
     )
+    values$session_snapshots <- unique(c(values$session_snapshots, current_tree_id()))
 
     values$cbh <- NULL
     values$sh <- NULL
@@ -469,30 +483,42 @@ server <- function(input, output, session) {
     values$last_clicked_z <- NULL
     values$last_confirmed <- NULL
 
-    if (values$tree_index < length(tree_list_downsampled)) {
+    if (values$tree_index < length(tree_files)) {
       values$tree_index <- values$tree_index + 1
     }
   })
 
-  observeEvent(input$save_file, {
-    to_save <- values$results %>%
-      dplyr::mutate(dplyr::across(where(is.numeric), ~ round(.x, 2)))
+  shiny::observeEvent(input$save_file, {
+    to_save <- values$results |>
+      dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ round(.x, 2)))
 
-    filename <- paste0(read_path, "/", input$filename, ".csv")
+    if (!grepl("^[A-Za-z0-9_-]+$", input$filename)) { shiny::showNotification("Invalid filename", type = "error"); return() }
+    filename <- file.path(read_path, paste0(input$filename, ".csv"))
+    if (!overwrite && !filename %in% values$session_csv && file.exists(filename)) { shiny::showNotification("File exists; not overwritten", type = "error"); return() }
     write.csv(to_save, filename, row.names = FALSE)
-    showNotification(paste("Results saved to", filename))
+    values$session_csv <- unique(c(values$session_csv, filename))
+    shiny::showNotification(paste("Results saved to", filename))
   })
 }
 
 
+  shiny::shinyApp(ui, server)
+}
+
 ## quick html shot review app
 
-ui2 <- fluidPage(
-  tags$h4("HTML Snapshot Reviewer"),
-  tags$p("Use ← and → to switch snapshots"),
-  textOutput("fname"),
+review_cbh_snapshots <- function(read_path) {
+  snap_dir <- normalizePath(file.path(read_path, "cbh_annotation_images"), mustWork = TRUE)
+  html_files <- sort(list.files(snap_dir, pattern = "\\.html$"))
+  if (!length(html_files)) stop("No CBH HTML snapshots found.")
+  shiny::addResourcePath("cbh_snaps", snap_dir)
+
+ui2 <- shiny::fluidPage(
+  shiny::tags$h4("HTML Snapshot Reviewer"),
+  shiny::tags$p("Use ← and → to switch snapshots"),
+  shiny::textOutput("fname"),
   uiOutput("viewer_ui"),
-  tags$script(HTML(
+  shiny::tags$script(shiny::HTML(
     "
     document.addEventListener('keydown', function(e) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -505,38 +531,41 @@ ui2 <- fluidPage(
 )
 
 server2 <- function(input, output, session) {
-  rv <- reactiveValues(i = 1)
+  rv <- shiny::reactiveValues(i = 1)
 
-  observeEvent(input$key_press, {
+  shiny::observeEvent(input$key_press, {
     if (input$key_press == "ArrowRight" && rv$i < length(html_files)) {
       rv$i <- rv$i + 1
     }
     if (input$key_press == "ArrowLeft" && rv$i > 1) rv$i <- rv$i - 1
   })
 
-  output$fname <- renderText({
+  output$fname <- shiny::renderText({
     if (length(html_files) == 0) {
       return("No HTML files found.")
     }
     paste0("[", rv$i, "/", length(html_files), "] ", html_files[rv$i])
   })
 
-  output$viewer_ui <- renderUI({
+  output$viewer_ui <- shiny::renderUI({
     if (length(html_files) == 0) {
-      return(tags$div("No HTML files found."))
+      return(shiny::tags$div("No HTML files found."))
     }
 
     # add a cache-buster so iframe reliably reloads when index changes
     src <- paste0(
-      "/snaps/",
+      "/cbh_snaps/",
       URLencode(html_files[rv$i], reserved = TRUE),
       "?v=",
       as.integer(Sys.time())
     )
 
-    tags$iframe(
+    shiny::tags$iframe(
       src = src,
       style = "width:100%; height:90vh; border:1px solid #ccc;"
     )
   })
+}
+
+  shiny::shinyApp(ui2, server2)
 }

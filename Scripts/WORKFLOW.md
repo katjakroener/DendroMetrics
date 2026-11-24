@@ -12,12 +12,15 @@ the data for testing. Example preparation is partial; end-to-end comparison is p
    normalized trees, `stem_bases_and_offsets.csv`, and plot or neighborhood
    inventories in `intermediate_results/`. It currently filters hood files to
    `QR`; this and its dataset/plot selection need review for each new dataset.
-2. **A manual** (`A_Preparation_manual_part.R`): reviews/corrects inventory,
-   finds proximity neighbors, runs interactive Shiny crown-base annotation and
-   review, creates `crown_base_heights.csv`, `cbh_notes.csv`, tree-data tables
-   and downsampled trees. Its currently active inventory exclusions and settings
-   are plot-specific; review them before using another plot. Save annotations,
-   notes and correction decisions with their data to preserve provenance.
+2. **A review and completion**: commented examples in `Scripts/run_example.R`
+   call the inventory, neighbor, CBH annotation, snapshot review, tree-data and
+   downsampling functions. `A_Preparation_automate_part.R` loads their definitions
+   from `R/`; sourcing it does not run a plot. The old manual script is a
+   compatibility source only. Inventory edits, filtering and GAM settings are
+   explicit decisions. Sample-only plots skip inventory and neighbor steps. Save
+   annotations, notes and decisions with their data to preserve provenance. Final
+   downsampling requires a `CspStandSegmentation::fds` version supporting `spacing`;
+   validation with that version and an interactive CBH review is still pending.
 3. **B–E standalone scripts**: original individual crown, stem,
    complementarity, and competition/neighborhood development or checking
    scripts, not required sequential steps before F. Static search found no R

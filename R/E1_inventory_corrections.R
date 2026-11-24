@@ -40,14 +40,14 @@ correct_dbh_gam <- function(
   # Print message and end if tree height is missing for any tree
   if (any(is.na(df$Height))) {
     cat("Error: Missing tree height for the following trees:\n")
-    print(df %>% filter(is.na(Height)) %>% select(TreeID))
+    print(df |> dplyr::filter(is.na(Height)) |> dplyr::select(TreeID))
     return(NULL)
   }
 
   #exclude specific tree if needed
   #if exclude id isnt NULL and it does not contain NAs
   if (!is.null(exclude_id) && !any(is.na(exclude_id))) {
-    df <- df %>% filter(TreeID != exclude_id)
+    df <- df |> dplyr::filter(!TreeID %in% exclude_id)
   }
 
   
@@ -75,14 +75,14 @@ correct_dbh_gam <- function(
   # --------------------------------------------------
   # 1️⃣ Compute h/d ratio & flag outliers
   # --------------------------------------------------
-  df <- df %>%
-    mutate(h_d_ratio = Height / DBH)
+  df <- df |>
+    dplyr::mutate(h_d_ratio = Height / DBH)
 
   lower_thr <- quantile(df$h_d_ratio, lower_q, na.rm = TRUE)
   upper_thr <- quantile(df$h_d_ratio, upper_q, na.rm = TRUE)
 
-  df <- df %>%
-    mutate(
+  df <- df |>
+    dplyr::mutate(
       is_outlier = h_d_ratio < lower_thr |
         h_d_ratio > upper_thr,
       needs_correction = if (correct_na) {
@@ -90,7 +90,7 @@ correct_dbh_gam <- function(
       } else {
         is_outlier
       },
-      correction_type = case_when(
+      correction_type = dplyr::case_when(
         is.na(DBH) ~ "corrected_NA",
         is_outlier ~ "corrected_outlier",
         TRUE ~ "original"
@@ -100,13 +100,13 @@ correct_dbh_gam <- function(
   # --------------------------------------------------
   # 2️⃣ Create clean modeling dataset
   # --------------------------------------------------
-  df_model <- df %>%
-    filter(!is.na(DBH) & !is_outlier)
+  df_model <- df |>
+    dplyr::filter(!is.na(DBH) & !is_outlier)
 
   # --------------------------------------------------
   # 3️⃣ Fit ONE GAM
   # --------------------------------------------------
-  gam_fit <- gam(Height ~ s(DBH, k = k), data = df_model)
+  gam_fit <- mgcv::gam(Height ~ s(DBH, k = k), data = df_model)
 
   # --------------------------------------------------
   # 4️⃣ Invert GAM to estimate DBH
@@ -164,23 +164,23 @@ correct_dbh_gam <- function(
   #which trees still have NA DBH, print message with TreeID and height
   if (any(is.na(df$DBH_corrected))) {
     cat("Trees with NA DBH after correction:\n")
-    print(df %>% filter(is.na(DBH_corrected)) %>% select(TreeID, Height))
+    print(df |> dplyr::filter(is.na(DBH_corrected)) |> dplyr::select(TreeID, Height))
   }
 
   ##which trees have DBH < min_dbh, print message with TreeID, height and
   ##corrected DBH
   #if (any(df$DBH_corrected < min_dbh, na.rm = TRUE)) {
   #  cat("Trees with DBH < minimum threshold after correction:\n")
-  #  print(df %>% filter(DBH_corrected < min_dbh) %>%
-  #          select(TreeID, Height, DBH_corrected))
+  #  print(df |> dplyr::filter(DBH_corrected < min_dbh) |>
+  #          dplyr::select(TreeID, Height, DBH_corrected))
   #}
 
   # --------------------------------------------------
   # 5️⃣ Apply minimum DBH threshold
   # --------------------------------------------------
 
-  df_final <- df %>%
-    filter(
+  df_final <- df |>
+    dplyr::filter(
       !is.na(DBH_corrected) &
         DBH_corrected >= min_dbh
     )
@@ -246,50 +246,50 @@ correct_dbh_gam <- function(
   # PLOTS
   # --------------------------------------------------
 
-  p1 <- ggplot(df, aes(DBH, Height)) +
-    geom_point(aes(color = correction_type, size = 2)) +
-    stat_smooth(
+  p1 <- ggplot2::ggplot(df, ggplot2::aes(DBH, Height)) +
+    ggplot2::geom_point(ggplot2::aes(color = correction_type, size = 2)) +
+    ggplot2::stat_smooth(
       data = df_model,
       method = "gam",
-      formula = y ~ s(x, k = k),
+      formula = y ~ mgcv::s(x, k = k),
       se = FALSE,
       color = "darkgreen"
     ) +
-    scale_color_manual(values = cols) +
-    geom_vline(xintercept = min_dbh, linetype = "dashed") +
-    ggtitle("Before correction") +
-    theme_minimal()
+    ggplot2::scale_color_manual(values = cols) +
+    ggplot2::geom_vline(xintercept = min_dbh, linetype = "dashed") +
+    ggplot2::ggtitle("Before correction") +
+    ggplot2::theme_minimal()
 
-  p2 <- ggplot(df_final, aes(DBH_corrected, Height)) +
-    geom_point(aes(color = correction_type, size = 2)) +
-    stat_smooth(
+  p2 <- ggplot2::ggplot(df_final, ggplot2::aes(DBH_corrected, Height)) +
+    ggplot2::geom_point(ggplot2::aes(color = correction_type, size = 2)) +
+    ggplot2::stat_smooth(
       method = "gam",
-      formula = y ~ s(x, k = k),
+      formula = y ~ mgcv::s(x, k = k),
       se = FALSE,
       color = "darkgreen"
     ) +
-    scale_color_manual(values = cols) +
-    geom_vline(xintercept = min_dbh, linetype = "dashed") +
-    ggtitle("After correction (DBH ≥ threshold)") +
-    theme_minimal()
+    ggplot2::scale_color_manual(values = cols) +
+    ggplot2::geom_vline(xintercept = min_dbh, linetype = "dashed") +
+    ggplot2::ggtitle("After correction (DBH ≥ threshold)") +
+    ggplot2::theme_minimal()
 
-  p3 <- ggplot(df, aes(h_d_ratio)) +
-    geom_histogram(bins = 30, fill = "grey70") +
-    geom_vline(
+  p3 <- ggplot2::ggplot(df, ggplot2::aes(h_d_ratio)) +
+    ggplot2::geom_histogram(bins = 30, fill = "grey70") +
+    ggplot2::geom_vline(
       xintercept = c(lower_thr, upper_thr),
       color = "red",
       linetype = "dashed"
     ) +
-    ggtitle("h/d ratio distribution") +
-    theme_minimal()
+    ggplot2::ggtitle("h/d ratio distribution") +
+    ggplot2::theme_minimal()
 
-  p4 <- ggplot(df_final, aes(DBH_corrected, fill = correction_type)) +
-    geom_histogram(bins = 30, alpha = 0.7, position = "identity") +
-    scale_fill_manual(values = cols) +
-    ggtitle("Corrected DBH distribution") +
-    theme_minimal()
+  p4 <- ggplot2::ggplot(df_final, ggplot2::aes(DBH_corrected, fill = correction_type)) +
+    ggplot2::geom_histogram(bins = 30, alpha = 0.7, position = "identity") +
+    ggplot2::scale_fill_manual(values = cols) +
+    ggplot2::ggtitle("Corrected DBH distribution") +
+    ggplot2::theme_minimal()
 
-  combined_plot <- (p1 | p2) / (p3 | p4)
+  combined_plot <- patchwork::wrap_plots(p1, p2, p3, p4, ncol = 2)
 
   return(list(
     data = df_final,

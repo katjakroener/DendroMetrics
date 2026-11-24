@@ -59,16 +59,20 @@ fds_crowns <- function(
     #summary(tree_points@data[, c("X","Y","Z")])
 
     # Keep only crown points (points above cbh / scbh)
-    crown_points <- tree_points %>%
-      lidR::filter_poi(Z >= cbh_data$cbh[cbh_data$TreeID == this_id])
+    idx <- match(this_id, cbh_data$TreeID)
+    if (is.na(idx) || is.na(cbh_data$cbh[idx])) {
+      warning("Missing CBH for ", this_id, "; skipping downsampling.")
+      next
+    }
+    cbh <- cbh_data$cbh[idx]
+    crown_points <- lidR::filter_poi(tree_points, Z >= cbh)
 
     #get all lower points
-    stem_points <- tree_points %>%
-      lidR::filter_poi(Z < cbh_data$cbh[cbh_data$TreeID == this_id])
+    stem_points <- lidR::filter_poi(tree_points, Z < cbh)
 
     if (nrow(crown_points@data) == 0) {
       #save tree points (without downsampling)
-      writeLAS(tree_points, paste0(save_path, "/", this_id, save_pattern))
+      if (save_las) lidR::writeLAS(tree_points, file.path(save_path, paste0(this_id, save_pattern)))
       if (verbose) {
         cat(
           "  No crown points for TreeID",
@@ -100,6 +104,7 @@ fds_crowns <- function(
     }
 
     #Merge downsampled crown points with stem points (if any)
+    tree_points_sub <- crown_points_sub
     if (nrow(stem_points@data) > 0) {
       #Quantize both LAS objects to same resolution to avoid issues when merging
       crown_points_sub <- lidR::las_quantize(crown_points_sub)
@@ -114,7 +119,7 @@ fds_crowns <- function(
 
     #if first tree and verbose, plot downsampled crown points for visual check
     if (i == 1 && verbose) {
-      plot(tree_points_sub)
+      lidR::plot(tree_points_sub)
     }
 
     #Save as .las
@@ -132,7 +137,7 @@ fds_crowns <- function(
       } else {
         output_filename <- paste0(this_id, save_pattern)
         output_pathname <- paste0(save_path, "/", output_filename)
-        writeLAS(tree_points_sub, output_pathname)
+        lidR::writeLAS(tree_points_sub, output_pathname)
       }
     }
   }
