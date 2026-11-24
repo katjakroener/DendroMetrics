@@ -59,8 +59,9 @@ if (
 
 ## Source preparation functions (does not itself process data)
 
+library(dplyr)
 source("Scripts/A_Data_Preparation.R")
-
+source("Scripts/B_Metrics_Computation.R")
 
 # A: Data Preparation --------------------------------------------------------
 
@@ -85,7 +86,7 @@ for (plot in plots) {
 
 # Select the plot to review. The second configured plot is currently SB_1.
 # SB_2 dataset_type is "Sample_only", so no inventory is available for SB_2.
-manual_plot <- plots[[2]]
+manual_plot <- plots[[1]]
 
 # Inventory correction (plot datasets only; skip for sample-only SB_2).
 
@@ -132,36 +133,36 @@ ids_for_cbh <- unique(c(names(neighbors), unlist(neighbors)))
 
 
 ## Annotate CBH. For a plot, restrict to the sample trees and neighbors:
-
+# annotate_cbh(
+#   example$work_dir,
+#   manual_plot$dataset,
+#   manual_plot$plot,
+#   ids = ids_for_cbh
+# )
+# For sample-only SB_2, annotate all normalized trees instead:
 annotate_cbh(
   example$work_dir,
   manual_plot$dataset,
   manual_plot$plot,
-  ids = ids_for_cbh
+  overwrite = TRUE
 )
-# # For sample-only SB_2, annotate all normalized trees instead:
-# annotate_cbh(example$work_dir, manual_plot$dataset, manual_plot$plot)
-# Save crown_base_heights.csv in the app, then close it before the next step.
+#Save crown_base_heights.csv in the app, then close it before the next step.
 
 ## Create notes once, review the HTML snapshots, and edit cbh_notes.csv.
-# notes <- prepare_cbh_notes(example$work_dir, manual_plot$dataset, manual_plot$plot)
-# review_cbh(example$work_dir, manual_plot$dataset, manual_plot$plot)
+notes <- prepare_cbh_notes(
+  example$work_dir,
+  manual_plot$dataset,
+  manual_plot$plot
+)
+review_cbh(example$work_dir, manual_plot$dataset, manual_plot$plot)
 ## Read reviewed species from the notes, then preview filename changes.
 ## Missing species use the metadata fallback in finish_preparation().
-notes <- manual_csv(
+notes_reviewed <- manual_csv(
   file.path(
     manual_plot_path(example$work_dir, manual_plot$dataset, manual_plot$plot),
     "cbh_notes.csv"
   ),
   c("TreeID", "species")
-)
-#reread manually reviewed notes
-notes_reviewed <- read.csv(
-  file.path(
-    manual_plot_path(example$work_dir, manual_plot$dataset, manual_plot$plot),
-    "cbh_notes.csv"
-  ),
-  sep = ";"
 )
 notes_reviewed$TreeID <- trimws(notes_reviewed$TreeID)
 notes_reviewed$species <- trimws(notes_reviewed$species)
@@ -197,3 +198,15 @@ finish_preparation(
 )
 ## Existing outputs stop each stage unless overwrite = TRUE. Later errors can
 ## still leave partial outputs; these functions do not provide rollback.
+
+# B: Metrics Computation -------------------------------------------------------
+
+for (plot in plots) {
+  metrics_computation(
+    data_root = example$work_dir,
+    dataset_name = plot$dataset,
+    plot_name = plot$plot,
+    plot_filename = plot$plot_filename,
+    overwrite = FALSE
+  )
+}

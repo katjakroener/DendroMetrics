@@ -29,7 +29,7 @@
 #' @export
 #'
 #' @examples
-compute_crown_centre = function(
+compute_crown_centre <- function(
   tree_list = tree_list,
   cbh_data = NULL,
   store_poly = FALSE,
@@ -49,7 +49,7 @@ compute_crown_centre = function(
   }
 
   #prepare df to store results
-  crown_centre_results = data.frame(
+  crown_centre_results <- data.frame(
     TreeID = numeric(),
     crown_proj_area = numeric(),
     crown_centre_3D_X = numeric(),
@@ -58,7 +58,7 @@ compute_crown_centre = function(
   )
 
   #prepare list to store concave hull polygons
-  poly_list = list()
+  poly_list <- list()
 
   for (i in seq_along(tree_list)) {
     this_id <- names(tree_list)[i]
@@ -84,12 +84,12 @@ compute_crown_centre = function(
     xy <- as.data.frame(crown_points@data[, c("X", "Y")])
 
     #Compute concave hull for realistic crown shape
-    chull <- concaveman(as.matrix(xy))
+    chull <- concaveman::concaveman(as.matrix(xy))
 
     #Create polygon and calculate centroid & area
     poly <- sf::st_polygon(list(as.matrix(chull)))
-    sfc <- sf::st_sfc(poly, crs = st_crs(32632))
-    area <- st_area(sfc)
+    sfc <- sf::st_sfc(poly, crs = sf::st_crs(32632))
+    area <- sf::st_area(sfc)
 
     #Store polygon in list if store_poly = TRUE
     if (store_poly == TRUE) {

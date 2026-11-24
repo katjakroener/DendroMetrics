@@ -9,42 +9,74 @@
 
 #load libraries
 source("R/metric_paths.R")
-metric_root <- metric_data_root()
+# metric_root <- metric_data_root()
+
+# 2. Detach the package if it is currently loaded
+if ("package:CspStandSegmentation" %in% search()) {
+  detach("package:CspStandSegmentation", unload = TRUE, character.only = TRUE)
+}
+
+# 3. Define the new library folder and create it if it doesn't exist
+lib_stem <- file.path(tempdir(), "stem_lib") # Replace with a permanent path if needed
+if (!dir.exists(lib_stem)) {
+  dir.create(lib_stem, recursive = TRUE)
+}
+
+# Set the environment variable so metric_load_csp() can find it
+Sys.setenv(TREE_SPACE_CSP_STEM_LIBRARY = lib_stem)
+
+# 4. Install the specific branch into the new library
+# Note: Use "JulFrey/CspStandSegmentation" instead of the full URL
+devtools::install_github(
+  "JulFrey/CspStandSegmentation",
+  ref = "StemInventory",
+  lib = lib_stem,
+  force = TRUE
+)
+
+# 5. Load the package from the custom library
+metric_load_csp("TREE_SPACE_CSP_STEM_LIBRARY")
+
+# 6. Verify the loaded version and branch details from that specific library
+packageDescription("CspStandSegmentation", lib.loc = lib_stem)
+
+# detach(CspStandSegmentation)
+# lib_stem =
 # devtools::install_github(
 #   'https://github.com/JulFrey/CspStandSegmentation',
 #   ref = "StemInventory",
 #   lib = lib_stem,
 #   force = TRUE
 # )
-metric_load_csp("TREE_SPACE_CSP_STEM_LIBRARY")
-packageDescription("CspStandSegmentation")
-library(lidR)
-library(deldir)
-library(dplyr)
-library(sf)
-library(rgl)
-library(viridis)
-library(alphashape3d)
-library(geometry)
-library(FNN)
-library(RANN)
-library(ggplot2)
-library(torch)
-torch::torch_randn(2, 3)
-library(torchvision)
-library(data.table)
-library(raster)
-library(FNN)
+# metric_load_csp("TREE_SPACE_CSP_STEM_LIBRARY")
+# packageDescription("CspStandSegmentation")
+# library(lidR)
+# library(deldir)
+# library(dplyr)
+# library(sf)
+# library(rgl)
+# library(viridis)
+# library(alphashape3d)
+# library(geometry)
+# library(FNN)
+# library(RANN)
+# library(ggplot2)
+# library(torch)
+# torch::torch_randn(2, 3)
+# library(torchvision)
+# library(data.table)
+# library(raster)
+# library(FNN)
 
 #load functions
 source("R/BX_crown_metrics_master.R")
+source("R/B2b_crown_volume.R")
 source("R/CX_stem_metrics_master.R")
 source("R/X_find_neighbors.R")
 source("R/D1_complementarity.R")
 source("R/E2_competition_indices.R")
 source("R/Ex_neighborhood_functions.R")
 source("R/Ez_Neighborhood_helper.R")
-source("R/B2b_crown_volume.R")
 
 
 ## Set up CPU device for torch and load the stem quality CNN model checkpoint
@@ -76,43 +108,49 @@ if (!exists(".stemq_cache", envir = .GlobalEnv, inherits = FALSE)) {
 )
 
 
-## Configurations ------------------------------------------------------------------
-config <- list(
-  base_path = metric_root,
-  #dataset_names = rep("LB", 25),
-  dataset_names = c("LB", "LB", "LB"),
-  plot_names = c("WA_88", "KE_4", "BA_32"),
-  tree_pattern = "\\.las$",
-  read_pattern = "_plot.laz",
-  main_species = c("QR"),
-  make_plots = TRUE
-)
+# ## Configurations ------------------------------------------------------------------
+# config <- list(
+#   base_path = metric_root,
+#   #dataset_names = rep("LB", 25),
+#   dataset_names = c("LB", "LB", "LB"),
+#   plot_names = c("WA_88", "KE_4", "BA_32"),
+#   tree_pattern = "\\.las$",
+#   read_pattern = "_plot.laz",
+#   main_species = c("QR"),
+#   make_plots = TRUE
+# )
 
+## Function to compute all metrics and environmental drivers -------------------------
+metrics_computation <- function(
+  data_root,
+  dataset_name,
+  plot_name,
+  plot_filename = NULL,
+  overwrite = FALSE
+) {
+  #print message
+  print(paste("Processing dataset:", dataset_name, "plot:", plot_name))
 
-## Loop through datasets and plots -------------------------------------------------
-#for (i in seq_along(config$plot_names)) {
-for (i in 3) {
-  dataset_name <- config$dataset_names[i]
-  plot_name <- config$plot_names[i]
-
-  cat(paste("Processing dataset:", dataset_name, "plot:", plot_name))
-
-  # paths
-  read_path <- config$base_path
-  read_path_dataset <- paste0(read_path, dataset_name, "/", plot_name, "/")
-  read_path_las <- paste0(read_path_dataset, "individual_trees/downsampled/")
-  read_path_las2 <- paste0(read_path_dataset, "individual_trees/normalized/")
+  # Locate the selected plot within the working data directory. Preparation
+  # writes below this path, so data_root should point to a disposable copy.
+  read_path <- normalizePath(data_root, winslash = "/", mustWork = TRUE)
+  read_path_dataset <- file.path(read_path, dataset_name, plot_name)
+  if (!dir.exists(read_path_dataset)) {
+    stop("Plot directory not found: ", read_path_dataset)
+  }
+  read_path_las <- paste0(read_path_dataset, "/individual_trees/downsampled/")
+  read_path_las2 <- paste0(read_path_dataset, "/individual_trees/normalized/")
   save_path <- read_path_dataset
-  save_path_intermediate <- paste0(read_path_dataset, "intermediate_results/")
+  save_path_intermediate <- paste0(read_path_dataset, "/intermediate_results/")
 
   #prepare input data
   #input_data <- prepare_input_data(read_path_dataset, config, i = i)
 
   ## Read metadata ------------------------------------------------------------------
-  meta_data <- read.csv(paste0(read_path, "Metadata_master.csv"), sep = "\t")
+  meta_data <- read.csv(paste0(read_path, "/Metadata_master.csv"), sep = "\t")
   #if ncol still 1, try sep = ";"
   if (ncol(meta_data) == 1) {
-    meta_data <- read.csv(paste0(read_path, "Metadata_master.csv"), sep = ";")
+    meta_data <- read.csv(paste0(read_path, "/Metadata_master.csv"), sep = ";")
   }
   #head(meta_data)
   meta_data_plot <- meta_data %>% dplyr::filter(plot_name == .env$plot_name)
@@ -172,36 +210,26 @@ for (i in 3) {
   ) {
     names(tree_data)[names(tree_data) == "tree_height.y"] <- "tree_height"
   }
-  #change SPecies = "Quercus petraea" to "QR"
-  tree_data$Species <- gsub("Quercus petraea", "QR", tree_data$Species)
   head(tree_data)
 
   ## Read in .las files ----------------------------------------------------------
   files <- list.files(
     path = read_path_las,
-    pattern = config$tree_pattern,
+    pattern = ".las",
     full.names = TRUE
   )
 
   #extract tree IDs from file names (same logic as below), then pre-filter files
-  file_ids <- gsub(config$tree_pattern, "", basename(files))
+  file_ids <- gsub(".las", "", basename(files))
   file_ids <- gsub("_norm_downsC$", "", file_ids)
   files <- files[file_ids %in% tree_data$TreeID]
   files
 
-  # #extract last part of "_" separated string from file_ids, then keep only those that are in sample_ids$TreeID
-  # file_ids <- gsub(config$tree_pattern, "", basename(files))
-  # file_ids <- gsub("_norm_downsC$", "", file_ids)
-  # file_ids_short <- sub("^.*_([0-9]+)_norm_downsC\\.las$", "\\1", basename(files))
-
-  # keep <- as.numeric(file_ids_short) %in% sample_ids$TreeID
-  # files <- files[keep]
-
   tree_list <- list()
   for (j in seq_along(files)) {
-    tree_list[[j]] <- readLAS(files[j])
+    tree_list[[j]] <- lidR::readLAS(files[j])
     #name the list element with the tree ID (remove pattern and .las)
-    tree_id <- gsub(config$tree_pattern, "", basename(files[j]))
+    tree_id <- gsub(".las", "", basename(files[j]))
     names(tree_list)[j] <- tree_id
   }
   #if names in tree_list are long (include pattern _norm_downsC), shorten them to TreeID only (remove pattern)
@@ -241,7 +269,7 @@ for (i in 3) {
 
   files <- list.files(
     path = read_path_las2,
-    pattern = config$tree_pattern,
+    pattern = ".las",
     full.names = TRUE
   )
 
@@ -255,7 +283,7 @@ for (i in 3) {
   ids_keep <- file_ids[file_ids %in% sample_ids]
 
   # Read only sample-tree LAS files
-  tree_list2 <- lapply(files_keep, readLAS)
+  tree_list2 <- lapply(files_keep, lidR::readLAS)
   names(tree_list2) <- ids_keep
 
   #Plot first tree to check
@@ -661,4 +689,4 @@ for (i in 3) {
       "because dataset_type is not 'neighbors_explicit' or 'neighbors_implicit'."
     ))
   } #end of neighborhood analysis (plot_level) I
-} #end of loop through datasets and plots
+}
