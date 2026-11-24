@@ -2,13 +2,19 @@
 ## A Preparation automate part ##
 #################################
 
-# Load the functions used by automated preparation. Sourcing this script only
-# defines the workflow; it does not start processing a plot.
+# Load preparation functions. Sourcing this script only defines the workflow;
+# it does not process a plot or start the annotation app.
 source("R/A0a_save_individual_trees.R")
 source("R/A0b_save_plot_las.R")
 source("R/A1_normalize_tree_coords.R")
 source("R/Ey_adjusted_inventory_function.R")
 source("R/Ez_Neighborhood_helper.R")
+source("R/A2_CBH_annotation_tool.R")
+source("R/A3_downsample_crowns.R")
+source("R/E1_inventory_corrections.R")
+source("R/A_mark_edge_trees.R")
+source("R/X_find_neighbors.R")
+source("R/A_manual_stages.R")
 
 preparation_automate_part <- function(
   data_root,
@@ -79,21 +85,29 @@ preparation_automate_part <- function(
       stop("Provide plot_filename for a plot that needs splitting, merging, or inventory.")
     }
   }
-  # Protect existing results: with overwrite = FALSE, stop instead of saving
-  # under a new name or replacing existing outputs. With TRUE, matching files
-  # may be replaced; other old files are not cleaned up automatically.
+  # Protect existing results: with overwrite = FALSE, skip this plot instead
+  # of saving under a new name or replacing outputs. Other errors still stop.
+  # With TRUE, matching files may be replaced; old files are not cleaned up.
+  skip_existing_output <- function(reason) {
+    message(
+      "Skipping ", dataset_name, "/", plot_name, ": ", reason,
+      " Existing outputs may be partial; check them before using them. ",
+      "Use a fresh working copy or set overwrite = TRUE."
+    )
+    invisible(NULL)
+  }
   if (!overwrite && (file.exists(file.path(read_path_dataset, "stem_bases_and_offsets.csv")) ||
       file.exists(file.path(save_path_intermediate, "A_inventory.csv")) ||
       length(list.files(save_path_norm, pattern = "\\.la[sz]$", ignore.case = TRUE)) > 0L)) {
-    stop("Preparation outputs already exist; use a fresh working copy or set overwrite = TRUE.")
+    return(skip_existing_output("Preparation outputs already exist."))
   }
   if (!overwrite && meta_data_plot$preparation_todo == "save_plot_las" &&
       file.exists(file.path(read_path_dataset, plot_filename))) {
-    stop("The merged plot file already exists; use a fresh working copy or set overwrite = TRUE.")
+    return(skip_existing_output("The merged plot file already exists."))
   }
   if (!overwrite && meta_data_plot$preparation_todo == "save_individual_trees" &&
       length(list.files(save_path, pattern = "\\.la[sz]$", ignore.case = TRUE)) > 0L) {
-    stop("Individual tree files already exist; use a fresh working copy or set overwrite = TRUE.")
+    return(skip_existing_output("Individual tree files already exist."))
   }
   # Create the folders needed for preparation after the initial checks pass.
   dir.create(save_path, showWarnings = FALSE, recursive = TRUE)
