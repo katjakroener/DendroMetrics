@@ -2,8 +2,7 @@
 ## Neighbor master helper functions ##
 ######################################
 
-library(TreeCompR)
-
+#library(TreeCompR)
 
 # Function to load and clean LAS file for neighborhood analysis
 load_plot_las_clean <- function(read_path, config, i) {
@@ -337,51 +336,19 @@ run_stand_segmentation <- function(
 
 
 ## Function to compute inventory based on selected option
-compute_inventory <- function(plot_las, read_path, config) {
-  if (config$inventory_option == 1) {
-    files <- list.files(
-      path = file.path(read_path, "individual_trees"),
-      pattern = config$tree_pattern
-    )
+compute_inventory <- function(plot_las, read_path) {
+  inventory <- forest_inventory_KK(plot_las, max_dbh = 1)[, c(
+    "TreeID",
+    "X",
+    "Y",
+    "DBH",
+    "Height"
+  )]
 
-    results <- normalize_coords_clean(
-      tree_list = files,
-      max_dbh = 1,
-      read_path = file.path(read_path, "individual_trees"),
-      save_las = FALSE,
-      verbose = TRUE
-    )
-
-    inventory <- as.data.frame(results) %>%
-      dplyr::select(
-        TreeID,
-        stem_base_global_x,
-        stem_base_global_y,
-        DBH,
-        tree_height
-      ) %>%
-      dplyr::rename(
-        X = stem_base_global_x,
-        Y = stem_base_global_y,
-        Height = tree_height
-      ) %>%
-      dplyr::mutate(
-        X = round(X, 2),
-        Y = round(Y, 2),
-        DBH = round(DBH, 2),
-        Height = round(Height, 2)
-      )
-  } else {
-    inventory <- forest_inventory_KK(
-      plot_las,
-      max_dbh = 1
-    )[, c("TreeID", "X", "Y", "DBH", "Height")]
-
-    inventory$X <- round(inventory$X, 2)
-    inventory$Y <- round(inventory$Y, 2)
-    inventory$DBH <- round(inventory$DBH, 2)
-    inventory$Height <- round(inventory$Height, 2)
-  }
+  inventory$X <- round(inventory$X, 2)
+  inventory$Y <- round(inventory$Y, 2)
+  inventory$DBH <- round(inventory$DBH, 2)
+  inventory$Height <- round(inventory$Height, 2)
 
   return(inventory)
 }
@@ -537,7 +504,7 @@ compute_3D_competition <- function(plot_las, sample_trees_las) {
       sample_trees_las[[tree_id]]@data[, c("X", "Y", "Z")]
     )
 
-    CIs <- compete_pc(
+    CIs <- TreeCompR::compete_pc(
       forest_df,
       tree_df,
       comp_method = "both"

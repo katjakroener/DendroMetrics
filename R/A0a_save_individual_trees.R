@@ -14,7 +14,7 @@ save_indiv_trees <- function(
   exclude_ids = NULL
 ) {
   #read plot point cloud
-  las <- readLAS(plot_file)
+  las <- lidR::readLAS(plot_file)
 
   tree_ids <- unique(las@data[[ID_name]])
   tree_ids <- tree_ids[!(tree_ids %in% exclude_ids)]

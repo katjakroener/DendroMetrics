@@ -25,13 +25,36 @@ stop(
 ## Set up paths data information
 
 Sys.setenv(DATA_DIR = "C:/Users/Kroener/Documents/Example/Data")
+DATA_DIR <- "C:/Users/Kroener/Documents/Example/Data/"
 source("R/metric_paths.R")
 metric_root <- metric_data_root()
 
 example <- list(
   input_dir = "Example/Data", # untouched example inputs
-  work_dir = "example-output/SB_2", # working copy and generated results
+  #work_dir = "example-output/SB_2", # working copy and generated results
   dataset = "SB",
   plot = "SB_2",
+  #plot_filename = "SB_1_plot.laz",
   seed = 20261124
+)
+
+## Load libraries
+#install.packages("lidR")
+#devtools::install_github('https://github.com/JulFrey/CspStandSegmentation')
+library(dplyr)
+library(lidR)
+library(CspStandSegmentation)
+
+## Source scripts and functions
+
+source("Scripts/A_Preparation_automate_part copy.R")
+
+
+## A Preparation ------------------------------------------
+
+preparation_automate_part(
+  data_root = DATA_DIR,
+  dataset_name = example$dataset,
+  plot_name = example$plot,
+  plot_filename = example$plot_filename
 )

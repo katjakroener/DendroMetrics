@@ -2,8 +2,8 @@
 ## 01 Normalizing coords ##
 ###########################
 
-library(lidR)
-library(dplyr)
+#library(lidR)
+#library(dplyr)
 
 #' After Whole point cloud inventory has been conducted, coordinates of
 #' individual trees are now normalized to a local coordinate system centered
@@ -66,9 +66,9 @@ normalize_coords <- function(
     }
 
     # Read tree las
-    tree_points <- readLAS(paste0(read_path, "/", tree_list[i]))
+    tree_points <- lidR::readLAS(paste0(read_path, "/", tree_list[i]))
 
-    if (is.empty(tree_points)) {
+    if (lidR::is.empty(tree_points)) {
       next
     }
 
@@ -79,7 +79,7 @@ normalize_coords <- function(
     # try noise classification; if it fails, keep original points unchanged
     tree_points <- tryCatch(
       {
-        classify_noise(tree_points, sor(k = 20, m = 20))
+        lidR::classify_noise(tree_points, lidR::sor(k = 20, m = 20))
         # k = neighbors, m = sd multiplier (smaller m = stricter)
       },
       error = function(e) {
@@ -97,7 +97,7 @@ normalize_coords <- function(
 
     #show noise points if first tree
     if (i == 1) {
-      plot(tree_points, color = "Classification", bg = "grey20", size = 3)
+      lidR::plot(tree_points, color = "Classification", bg = "grey20", size = 3)
     }
     #print message how many points were removed as noise
     num_noise <- sum(tree_points@data$Classification == LASNOISE)
@@ -190,11 +190,11 @@ normalize_coords <- function(
         data = as.data.frame(dbh_slice@data[, c("X", "Y")]),
         n_iterations = 1000
       )
-      dbh_result = round(dbh_circle$circle[3] * 2, 2) #diameter = radius * 2
+      dbh_result <- round(dbh_circle$circle[3] * 2, 2) #diameter = radius * 2
 
       #if DBH is larger than max_dbh, set to NA and print message
       if (dbh_result > max_dbh) {
-        dbh_result = NA
+        dbh_result <- NA
         print(paste(
           "DBH for Tree ID:",
           this_id,
@@ -215,7 +215,7 @@ normalize_coords <- function(
     # Optionally save normalized LAS file
     if (save_las) {
       output_filename <- paste0(this_id, save_pattern)
-      output_pathname = paste0(save_path, "/", output_filename)
+      output_pathname <- paste0(save_path, "/", output_filename)
       writeLAS(tree_points, output_pathname)
     }
   }
@@ -253,7 +253,7 @@ normalize_coords_clean <- function(
 
     tree <- lidR::readLAS(file.path(read_path, file))
 
-    if (is.empty(tree)) {
+    if (lidR::is.empty(tree)) {
       next
     }
 
@@ -261,7 +261,7 @@ normalize_coords_clean <- function(
     # 0️⃣ Conduct outlier removal
     # ----------------------------
 
-    tree <- classify_noise(tree, sor(k = 20, m = 20))
+    tree <- lidR::classify_noise(tree, lidR::sor(k = 20, m = 20))
     # k = neighbors, m = sd multiplier (smaller m = stricter)
 
     #show noise points if first tree
