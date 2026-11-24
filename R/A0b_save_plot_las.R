@@ -7,15 +7,17 @@ save_plot_las = function(plot_path,
                          tree_path, 
                          tree_pattern,
                          id_name = "TreeID",
-                         plot_name) {
+                         plot_name,
+                         plot_filename = paste0(plot_name, "_plot.laz")) {
   
-  files <- list.files(path = tree_path, pattern = tree_pattern)
+  files <- list.files(path = tree_path, pattern = tree_pattern, ignore.case = TRUE)
+  if (!length(files)) stop("No individual tree files found in ", tree_path)
   
   #read all files and store in list
   tree_list <- list()
   for (file_name in files) {
-    tree_las <- readLAS(file.path(tree_path, file_name))
-    if (is.empty(tree_las)) {   # check for empty LAS
+    tree_las <- lidR::readLAS(file.path(tree_path, file_name))
+    if (lidR::is.empty(tree_las)) {   # check for empty LAS
       warning(paste(file_name, "is empty! Skipping."))
       next
     }
@@ -27,11 +29,12 @@ save_plot_las = function(plot_path,
     tree_list[[tree_name]] <- tree_las
   }
   
+  if (!length(tree_list)) stop("No non-empty individual tree files found in ", tree_path)
   # Merge all individual tree LAS objects into one plot-level LAS object
   plot_las = las_merge_adapted(tree_list, oci = TRUE, id_name = id_name)
   
   #write plot-level LAS to disk
-  writeLAS(plot_las, paste0(plot_path, plot_name, plot_pattern))
+  lidR::writeLAS(plot_las, file.path(plot_path, plot_filename))
   
   #return plot-level LAS object
   return(plot_las)
@@ -61,7 +64,7 @@ las_merge_adapted <- function(..., oci = FALSE, id_name = "TreeID",
   
   # add original cloud index to each object
   if(oci){
-    for(i in 1:length(las_list)){
+    for(i in seq_along(las_list)){
       #get name of the list element
       name <- as.numeric(names(las_list)[i])
       #las_test = las_list[[i]]

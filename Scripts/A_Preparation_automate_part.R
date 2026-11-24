@@ -1,159 +1,134 @@
-###########################
-## A Preparation script ##
-###########################
+#################################
+## A Preparation automate part ##
+#################################
 
-## TO DO ##
-#' 01: add structure for special case (Rieder) with individual plot per sample tree
-#' 02: add option to adjust/add species information based on single tree info for mixed stands
-
-## Set up ----------------------------------------------------------------------
-
-#load libraries
-#if loaded, detach CspStandSegmentation
-source("R/metric_paths.R")
-metric_root <- metric_data_root()
-metric_load_csp("TREE_SPACE_CSP_MAIN_LIBRARY")
-library(lidR)
-library(dplyr)
-library(shiny)
-library(plotly)
-library(tibble)
-library(htmlwidgets)
-library(webshot2)
-
-#load functions
+# Load the functions used by automated preparation. Sourcing this script only
+# defines the workflow; it does not start processing a plot.
 source("R/A0a_save_individual_trees.R")
 source("R/A0b_save_plot_las.R")
 source("R/A1_normalize_tree_coords.R")
-source("R/A2_CBH_annotation_tool.R")
-source("R/A3_downsample_crowns.R")
-source("R/X_find_neighbors.R")
-source("R/E1_inventory_corrections.R")
-source("R/Ex_neighborhood_functions.R")
 source("R/Ey_adjusted_inventory_function.R")
 source("R/Ez_Neighborhood_helper.R")
 
-
-# Set patterns and paths for reading and saving data
-# general
-dataset_names <- c("LB")
-
-#list all folders in read_path/dataset_names[1]
-#folders = list.files(path = paste0("Z:/Waldagil_Data/SpaceExploration_KK/Data/Data_Analysis/SpaceExplorationData/", dataset_names[1]), full.names = FALSE)
-
-#plot_names <- folders
-plot_names <- c("WA_88")
-plot_pattern <- "_plot.laz"
-tree_pattern <- "\\.las$"
-hood_pattern <- "_hood.laz$"
-
-
-#for (dataset_name in dataset_names) {
-for (i in 1:length(plot_names)) {
-  #for (i in c(7:length(plot_names))) {
-  dataset_name <- dataset_names[i]
-  plot_name <- plot_names[i]
-
-  ## Configurations ------------------------------------------------------------------
-  config <- list(
-    # base_path = "C:/Users/Kroener/Documents/Plasticity_Data/SpaceExplorationData/",
-    # dataset_name = "MO",
-    # plot_name = "NO_12",
-    # main_species = "FS",
-    # read_pattern = "_plot.laz",
-    # tree_pattern = "\\.las$",
-    # min_radius = 3,
-    # DBH_threshold = 0.07,
-    # needs_segmentation = FALSE,
-    inventory_option = 2 # 1 = using individual tree files (not correct?!), 2 = CSP inventory
-    # make_plots = TRUE
-  )
-
+preparation_automate_part <- function(
+  data_root,
+  dataset_name,
+  plot_name,
+  plot_filename = NULL,
+  overwrite = FALSE
+) {
+  #print message
   print(paste("Processing dataset:", dataset_name, "plot:", plot_name))
 
-  # set paths
-  read_path <- metric_root
-  read_path_dataset <- paste0(read_path, dataset_name, "/", plot_name, "/")
-  save_path <- paste0(read_path_dataset, "individual_trees/")
+  # Locate the selected plot within the working data directory. Preparation
+  # writes below this path, so data_root should point to a disposable copy.
+  read_path <- normalizePath(data_root, winslash = "/", mustWork = TRUE)
+  read_path_dataset <- file.path(read_path, dataset_name, plot_name)
+  if (!dir.exists(read_path_dataset)) stop("Plot directory not found: ", read_path_dataset)
+  save_path <- file.path(read_path_dataset, "individual_trees")
   save_pattern_norm <- "_norm.las"
-  save_path_norm <- paste0(save_path, "normalized/")
-  save_pattern_downs <- "_norm_downsC.las"
-  save_path_downs <- paste0(save_path, "downsampled/")
-  save_path_intermediate <- paste0(read_path_dataset, "intermediate_results/")
+  save_path_norm <- file.path(save_path, "normalized")
+  save_path_intermediate <- file.path(read_path_dataset, "intermediate_results")
 
-  # info
-  #data_format = "whole_plot" #options: "whole_plot", "individual_trees", "trees_neighborhood"
-  #dataset_type = "explicit_neighborhood" #options: "sample_only", "explicit_neighborhood", "implicit_neighborhood"
-  #data_todo = "save_individual_trees" #options: "save_individual_trees", "save_plot_las"
-
-  #if individual_trees folder does not exist, create it
-  if (!dir.exists(save_path)) {
-    dir.create(save_path)
-  }
-  #if normalized and downsampled folders do not exist, create them
-  if (!dir.exists(save_path_norm)) {
-    dir.create(save_path_norm)
-  }
-  if (!dir.exists(save_path_downs)) {
-    dir.create(save_path_downs)
-  }
-  if (!dir.exists(save_path_intermediate)) {
-    dir.create(save_path_intermediate)
-  }
-
-  #read metadata
-  meta_data <- read.csv(paste0(read_path, "Metadata_master.csv"), sep = "\t")
+  # Read and validate metadata. The table can contain many plots, but exactly
+  # one row must match this dataset and plot before its settings can be used.
+  meta_data <- read.csv(file.path(read_path, "Metadata_master.csv"), sep = "\t")
   #if ncol still 1, try sep = ";"
   if (ncol(meta_data) == 1) {
-    meta_data <- read.csv(paste0(read_path, "Metadata_master.csv"), sep = ";")
+    meta_data <- read.csv(file.path(read_path, "Metadata_master.csv"), sep = ";")
   }
-  head(meta_data)
-  meta_data_plot <- meta_data %>% dplyr::filter(plot_name == .env$plot_name)
-  head(meta_data_plot)
+  if (!all(c("dataset_abbr", "plot_name", "dataset_type", "preparation_todo") %in% names(meta_data))) {
+    stop("Metadata_master.csv lacks required dataset or plot columns.")
+  }
+  meta_data_plot <- meta_data[!is.na(meta_data$dataset_abbr) & !is.na(meta_data$plot_name) &
+    meta_data$dataset_abbr == dataset_name & meta_data$plot_name == plot_name, , drop = FALSE]
+  if (nrow(meta_data_plot) != 1L) {
+    stop("Expected exactly one metadata row for ", dataset_name, "/", plot_name,
+      "; found ", nrow(meta_data_plot), ".")
+  }
 
-  #if meta_data_plot$segmentation_type != "individual sample trees"
-  if (meta_data_plot$segmentation_type != "individual sample trees") {
-    # read sample ids
-    sample_ids <- read.csv(
-      paste0(read_path_dataset, "SampleIDs.csv"),
-      sep = ";"
-    )
-    head(sample_ids)
-    #read exclude ids
-    exclude_ids <- read.csv(
-      paste0(read_path_dataset, "TreeID_exclude.csv"),
-      sep = ";"
-    )
-    #if ncol still 1, try sep = "/t"
-    if (ncol(exclude_ids) == 1) {
-      exclude_ids <- read.csv(
-        paste0(read_path_dataset, "TreeID_exclude.csv"),
-        sep = "\t"
-      )
+  # Read optional exclusions. Only rows marked ground are excluded during
+  # splitting and normalization; other exclusion IDs remain in preparation.
+  # Older files without a ground column use TreeID 0 as the ground convention.
+  ground_ids <- character()
+  exclude_file <- file.path(read_path_dataset, "TreeID_exclude.csv")
+  if (file.exists(exclude_file)) {
+    exclude_ids <- read.csv(exclude_file, sep = ";", colClasses = "character")
+    if (!"TreeID" %in% names(exclude_ids)) exclude_ids <- read.csv(exclude_file, sep = "\t", colClasses = "character")
+    if (!"TreeID" %in% names(exclude_ids)) stop("TreeID_exclude.csv must contain a TreeID column.")
+    ids <- trimws(exclude_ids$TreeID)
+    if ("ground" %in% names(exclude_ids)) {
+      ground_flag <- toupper(trimws(exclude_ids$ground))
+      if (any(!is.na(ground_flag) & !ground_flag %in% c("", "TRUE", "FALSE", "T", "F", "1", "0"))) {
+        stop("TreeID_exclude.csv ground column must contain TRUE/FALSE or 1/0.")
+      }
+      is_ground <- !is.na(ground_flag) & ground_flag %in% c("TRUE", "T", "1")
+      if (any(is_ground & (is.na(ids) | !nzchar(ids)))) {
+        stop("Each ground row in TreeID_exclude.csv must have a TreeID.")
+      }
+      ground_ids <- unique(ids[is_ground])
+    } else {
+      ground_ids <- unique(ids[!is.na(ids) & ids == "0"])
     }
-    head(exclude_ids)
   }
 
-  ## 00 Prepare files (a) split plot-level point cloud into individual trees -----
+  # Check that a plot filename is supplied for operations that need one.
+  if (meta_data_plot$preparation_todo %in% c("save_individual_trees", "save_plot_las") ||
+      meta_data_plot$dataset_type != "sample_only") {
+    if (is.null(plot_filename) || length(plot_filename) != 1L || is.na(plot_filename) || !nzchar(plot_filename)) {
+      stop("Provide plot_filename for a plot that needs splitting, merging, or inventory.")
+    }
+  }
+  # Protect existing results: with overwrite = FALSE, stop instead of saving
+  # under a new name or replacing existing outputs. With TRUE, matching files
+  # may be replaced; other old files are not cleaned up automatically.
+  if (!overwrite && (file.exists(file.path(read_path_dataset, "stem_bases_and_offsets.csv")) ||
+      file.exists(file.path(save_path_intermediate, "A_inventory.csv")) ||
+      length(list.files(save_path_norm, pattern = "\\.la[sz]$", ignore.case = TRUE)) > 0L)) {
+    stop("Preparation outputs already exist; use a fresh working copy or set overwrite = TRUE.")
+  }
+  if (!overwrite && meta_data_plot$preparation_todo == "save_plot_las" &&
+      file.exists(file.path(read_path_dataset, plot_filename))) {
+    stop("The merged plot file already exists; use a fresh working copy or set overwrite = TRUE.")
+  }
+  if (!overwrite && meta_data_plot$preparation_todo == "save_individual_trees" &&
+      length(list.files(save_path, pattern = "\\.la[sz]$", ignore.case = TRUE)) > 0L) {
+    stop("Individual tree files already exist; use a fresh working copy or set overwrite = TRUE.")
+  }
+  # Create the folders needed for preparation after the initial checks pass.
+  dir.create(save_path, showWarnings = FALSE, recursive = TRUE)
+  dir.create(save_path_norm, showWarnings = FALSE, recursive = TRUE)
+  dir.create(save_path_intermediate, showWarnings = FALSE, recursive = TRUE)
+
+  ## 1 Prepare files (a) split plot-level point cloud into individual trees -----
   #                   (b) merge individual trees into one plot point cloud
   #                   (c) nothing
 
-  ground_ids <- NULL
   if (meta_data_plot$preparation_todo == "save_individual_trees") {
-    ## (a) split plot-level point cloud into individual trees
-    plot_file <- paste0(read_path_dataset, plot_name, plot_pattern)
+    # (a) split plot-level point cloud into individual trees
+    plot_file <- file.path(read_path_dataset, plot_filename)
     ID_name <- "TreeID"
-    species <- "FS"
-
-    # ID 0 in the exclusion file denotes ground, not an individual tree.
-    # Other exclusion IDs retain their existing downstream handling.
-    if (!"TreeID" %in% names(exclude_ids)) {
-      stop("TreeID_exclude.csv must contain a TreeID column.")
+    # Assign sample-specific species by TreeID; use the metadata's dominant
+    # species as a fallback for trees not listed in SampleIDs.csv.
+    species <- as.character(meta_data_plot$dominant_species)
+    if (length(species) != 1L || is.na(species) || !nzchar(trimws(species))) {
+      stop("Metadata must provide dominant_species as a fallback for non-sample trees.")
     }
-    ground_ids <- exclude_ids$TreeID[
-      !is.na(exclude_ids$TreeID) &
-        as.character(exclude_ids$TreeID) == "0"
-    ]
+    sample_ids <- read.csv(file.path(read_path_dataset, "SampleIDs.csv"), sep = ";", colClasses = "character")
+    if (!all(c("TreeID", "species") %in% names(sample_ids))) {
+      stop("SampleIDs.csv must have TreeID and species columns when splitting a plot.")
+    }
+    sample_ids$TreeID <- trimws(sample_ids$TreeID)
+    sample_ids$species <- trimws(sample_ids$species)
+    if (anyNA(sample_ids$TreeID) || any(!nzchar(sample_ids$TreeID)) || anyDuplicated(sample_ids$TreeID) ||
+        anyNA(sample_ids$species) || any(!nzchar(sample_ids$species))) {
+      stop("SampleIDs.csv must have unique, non-empty TreeID values and species codes.")
+    }
+    if ("plot_name" %in% names(sample_ids) &&
+        any(is.na(sample_ids$plot_name) | trimws(sample_ids$plot_name) != plot_name)) {
+      stop("SampleIDs.csv contains a plot_name that does not match ", plot_name, ".")
+    }
+    species_by_id <- stats::setNames(sample_ids$species, sample_ids$TreeID)
 
     print(paste("Saving individual trees for plot:", plot_name))
     save_indiv_trees(
@@ -162,24 +137,24 @@ for (i in 1:length(plot_names)) {
       ID_name = ID_name,
       species = species,
       save_path = save_path,
-      exclude_ids = ground_ids
+      exclude_ids = ground_ids,
+      species_by_id = species_by_id,
+      overwrite = overwrite
     )
   } else if (meta_data_plot$preparation_todo == "save_plot_las") {
-    ## (b) merge individual trees into one plot point cloud
-    #list all filenames with pattern .las in individual trees folder
+    # (b) merge individual trees into one plot point cloud
 
     print(paste("Saving plot-level LAS for plot:", plot_name))
     plot_las <- save_plot_las(
       plot_path = read_path_dataset,
       tree_path = save_path,
-      tree_pattern = tree_pattern,
+      tree_pattern = "\\.la[sz]$",
       id_name = "TreeID",
-      plot_name = plot_name
+      plot_name = plot_name,
+      plot_filename = plot_filename
     )
-  } else if (meta_data_plot$preparation_todo == "site_level_trees") {
-    ## (c) create a site-level individual tree folder and change paths
-    ## TODO
   } else if (meta_data_plot$preparation_todo == "nothing") {
+    # (c) no file preparation
     print("No file preparation needed for this dataset.")
   } else {
     stop(
@@ -187,19 +162,21 @@ for (i in 1:length(plot_names)) {
     )
   }
 
-  ## 01 Normalize tree coordinates -----------------------------------------------
+  ## 2 Normalize tree coordinates -----------------------------------------------
 
-  #in read path list all filenames with pattern
-  files <- list.files(path = save_path, pattern = tree_pattern)
-  #files = files[-c(14,15)] #remove first file (soil las)
-  #if files empty, try pattern .laz
-  if (length(files) == 0) {
-    files <- list.files(path = save_path, pattern = "\\.laz$")
-  }
-  # Do not normalize a ground file left by an earlier split; leave it on disk.
+  # Find both LAS and LAZ tree files. Duplicate stems would produce the same
+  # normalized filename, so stop rather than silently overwrite either one.
+  files <- list.files(path = save_path, pattern = "\\.la[sz]$", ignore.case = TRUE)
+  # Skip any ground file already present, but leave the original file on disk.
+  # The last underscore-separated part of each filename is its TreeID.
   if (length(ground_ids) > 0) {
-    ground_names <- paste0(plot_name, "_", species, "_", ground_ids)
-    files <- files[!(sub("\\.la[sz]$", "", files) %in% ground_names)]
+    stems <- sub("\\.la[sz]$", "", files, ignore.case = TRUE)
+    tree_id <- sub("^.*_", "", stems)
+    files <- files[!(tree_id %in% as.character(ground_ids))]
+  }
+  if (!length(files)) stop("No individual tree LAS or LAZ files found in ", save_path)
+  if (anyDuplicated(tolower(sub("\\.la[sz]$", "", files, ignore.case = TRUE)))) {
+    stop("Duplicate tree filenames across LAS/LAZ inputs would overwrite normalized results.")
   }
 
   # Run the function
@@ -215,27 +192,16 @@ for (i in 1:length(plot_names)) {
   )
 
   stem_and_offsets <- results$result_data
-  #head(stem_and_offsets)
-  tree_list_normalized <- results$tree_las_list
+  #tree_list_normalized <- results$tree_las_list
 
   #save offsets
   write.csv(
     stem_and_offsets,
-    paste0(read_path_dataset, "/stem_bases_and_offsets.csv"),
+    file.path(read_path_dataset, "stem_bases_and_offsets.csv"),
     row.names = FALSE
   )
 
-  ## 02 Inventory with corrections -----------------------------------------------
-
-  ## 1. Run stand segmentation (if required) -------------------------------------
-  # plot_las <- run_stand_segmentation(
-  #   plot_las = plot_las,
-  #   read_path = read_path,
-  #   save_path_intermediate = save_path_intermediate,
-  #   config = config
-  # )
-
-  ## 2. Inventory ----------------------------------------------------------------
+  ## 3 Inventory -----------------------------------------------
 
   if (meta_data_plot$dataset_type == "sample_only") {
     #print message and skip
@@ -246,70 +212,14 @@ for (i in 1:length(plot_names)) {
       plot_name,
       "is sample-only. Skipping inventory computation."
     ))
-    next
-  } else if (meta_data_plot$data_format == "with_hoods") {
-    #go to hoods folder, loop thorugh all hoods and compute inventory
-    files_hoods <- list.files(
-      path = paste0(read_path_dataset, "/hoods", sep = ""),
-      pattern = hood_pattern
-    )
-    #TODO: outcomment again:
-    #get only hood files with pattern
-    files_hoods <- files_hoods[grepl("QR", files_hoods)]
-
-    #for(j in 1:18){
-    for (j in 1:length(files_hoods)) {
-      ##if i = 1, skip j = 1:6 | 19:length(files_hoods)
-      #if(i == 1 & j %in% c(1:11, 19:length(files_hoods))){
-      #  next
-      ##if i in 2:5 and j in 19:length(files_hoods), skip
-      #} else if (i %in% 2:5 & j %in% 19:length(files_hoods)){
-      #  next
-      #} else if (i %in% 13 & j %in% 1:7){
-      #  next
-      #}
-
-      hood_file <- files_hoods[j]
-      #print message with count/n_hoods
-      print(paste(
-        "Computing inventory for hood:",
-        hood_file,
-        "(",
-        j,
-        "/",
-        length(files_hoods),
-        ")"
-      ))
-      inventory <- compute_inventory(
-        plot_las = readLAS(paste0(read_path_dataset, "/hoods/", hood_file)),
-        read_path = read_path,
-        config = config
-      )
-
-      #extract 4th part of underscore-separated parts from j
-      hood_id <- strsplit(hood_file, "_")[[1]][4]
-      #save inventory as csv
-      write.csv(
-        inventory,
-        file.path(
-          save_path_intermediate,
-          paste0("A_inventory_", hood_id, ".csv")
-        ),
-        row.names = FALSE
-      )
-    }
   } else {
-    # #read plot las again after segmentation
-    # plot_las = readLAS(paste0(save_path_intermediate, config$plot_name, "_segm_unnormalized.laz"))
-    plot_las <- readLAS(paste0(read_path_dataset, plot_name, plot_pattern))
-
-    #ids = unique(plot_las$TreeID)
+    # #read plot las
+    plot_las <- lidR::readLAS(file.path(read_path_dataset, plot_filename))
 
     ## Compute stand inventory
     inventory <- compute_inventory(
       plot_las = plot_las,
-      read_path = read_path,
-      config = config
+      read_path = read_path
     )
 
     write.csv(
@@ -319,20 +229,3 @@ for (i in 1:length(plot_names)) {
     )
   }
 }
-
-
-#group metadata by species and sum up estimated_n_trees
-meta_data_grouped <- meta_data %>%
-  group_by(dominant_species) %>%
-  summarise(
-    total_estimated_n_trees = sum(
-      estimated_n_trees.of.targeted.species,
-      na.rm = TRUE
-    )
-  )
-#write csv
-write.csv(
-  meta_data_grouped,
-  file.path(read_path, "Species_counts_20260709.csv"),
-  row.names = FALSE
-)

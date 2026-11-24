@@ -132,7 +132,7 @@ forest_inventory_KK <- function(
   #generate sequence of slice heights
   seq <- seq(slice_min, slice_max, by = increment)
   seq <- data.frame(
-    id = 1:length(seq),
+    id = seq_along(seq),
     Zmin = seq -
       width *
         0.5,
@@ -154,22 +154,21 @@ forest_inventory_KK <- function(
 
   #create list of las objects, one per tree
   las_list <- list()
-  for (i in 1:length(IDs)) {
+  for (i in seq_along(IDs)) {
     las_list[[i]] <- lidR::filter_poi(tls_stem, TreeID == IDs[i])
   }
 
   #prepare for fitting
   print("Fit a DBH value to every tree:")
-  require(foreach)
   cl = parallel::makeCluster(n_cores)
   doParallel::registerDoParallel(cl)
 
   #foreach loop over all trees
-  dbh_results <- foreach::foreach(
+  dbh_results <- foreach::`%do%`(foreach::foreach(
     tree = las_list,
     .combine = rbind,
     .errorhandling = "remove"
-  ) %do% #%dopar%
+  ),
     {
       #get tree ID
       t <- tree@data$TreeID[1]
@@ -192,7 +191,7 @@ forest_inventory_KK <- function(
       seq <- seq(slice_min, slice_max, by = increment)
 
       seq <- data.frame(
-        id = 1:length(seq),
+        id = seq_along(seq),
         Zmin = seq -
           width * 0.5,
         Zmax = seq + width * 0.5
@@ -375,7 +374,7 @@ forest_inventory_KK <- function(
           ))
         }
       }
-    }
+    })
 
   #print(paste("test: ", dbh_results))
 

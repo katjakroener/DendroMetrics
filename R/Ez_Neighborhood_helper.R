@@ -2,8 +2,6 @@
 ## Neighbor master helper functions ##
 ######################################
 
-#library(TreeCompR)
-
 # Function to load and clean LAS file for neighborhood analysis
 load_plot_las_clean <- function(read_path, config, i) {
   las_path <- file.path(
@@ -179,8 +177,8 @@ prepare_input_data <- function(read_path, config, i) {
         cbh_notes$exclude_reason != ""
     ]
 
-    species_changes_df <- cbh_notes %>%
-      dplyr::filter(!is.na(species) & species != "") %>%
+    species_changes_df <- cbh_notes |>
+      dplyr::filter(!is.na(species) & species != "") |>
       dplyr::select(TreeID, species)
   }
 
@@ -365,7 +363,7 @@ apply_inventory_gam_correction <- function(
   correct_na = TRUE,
   correct_na_height = NA
 ) {
-  inventory_data <- inventory %>%
+  inventory_data <- inventory |>
     dplyr::mutate(h_d_ratio = Height / DBH)
 
   quantile_threshold_upper <- quantile(
@@ -380,7 +378,7 @@ apply_inventory_gam_correction <- function(
     na.rm = TRUE
   )
 
-  inventory_data <- inventory_data %>%
+  inventory_data <- inventory_data |>
     dplyr::mutate(
       outlier = h_d_ratio > quantile_threshold_upper |
         h_d_ratio < quantile_threshold_lower
@@ -388,10 +386,10 @@ apply_inventory_gam_correction <- function(
 
   if (make_plots) {
     print(
-      ggplot(inventory_data, aes(x = DBH, y = Height, color = outlier)) +
-        geom_point() +
-        geom_text(aes(label = TreeID), size = 3, nudge_x = 0.008) +
-        theme_minimal()
+      ggplot2::ggplot(inventory_data, ggplot2::aes(x = DBH, y = Height, color = outlier)) +
+        ggplot2::geom_point() +
+        ggplot2::geom_text(ggplot2::aes(label = TreeID), size = 3, nudge_x = 0.008) +
+        ggplot2::theme_minimal()
     )
   }
 
@@ -407,8 +405,8 @@ apply_inventory_gam_correction <- function(
     correct_na_height = correct_na_height
   )
 
-  inventory_corrected <- results_corrections$data %>%
-    dplyr::select(-c(h_d_ratio, outlier, DBH)) %>%
+  inventory_corrected <- results_corrections$data |>
+    dplyr::select(-c(h_d_ratio, outlier, DBH)) |>
     dplyr::rename(DBH = DBH_corrected)
 
   if (make_plots) {
@@ -474,7 +472,7 @@ extract_sample_tree_las <- function(plot_las, sample_ids) {
   for (id in sample_ids) {
     tree_las <- lidR::filter_poi(plot_las, TreeID == id)
 
-    if (!is.empty(tree_las)) {
+    if (!lidR::is.empty(tree_las)) {
       sample_trees_las[[as.character(id)]] <- tree_las
     }
   }
@@ -548,8 +546,8 @@ merge_3D_results <- function(tree_data_CI, CIs_3D_df, save_path) {
   )
 
   tree_data_CI_3D <- tree_data_CI_3D[, !is.na(colnames(tree_data_CI_3D))]
-  tree_data_CI_3D <- tree_data_CI_3D %>%
-    dplyr::mutate(dplyr::across(where(is.list), unlist))
+  tree_data_CI_3D <- tree_data_CI_3D |>
+    dplyr::mutate(dplyr::across(dplyr::where(is.list), unlist))
 
   write.csv(
     tree_data_CI_3D,
@@ -789,22 +787,22 @@ compute_structural_competition_indices <- function(
   # --------------------------------------------------
   # Join complement_results with inventory_data to get DBH and stem base coords
   # --------------------------------------------------
-  complement_results <- complement_results %>%
+  complement_results <- complement_results |>
     dplyr::left_join(
-      inventory_data %>% dplyr::select(TreeID, DBH, X, Y),
+      inventory_data |> dplyr::select(TreeID, DBH, X, Y),
       by = c("focal_id" = "TreeID")
-    ) %>%
+    ) |>
     dplyr::rename(
       focal_DBH = DBH,
       focal_stem_base_x = X,
       focal_stem_base_y = Y
     )
 
-  complement_results <- complement_results %>%
+  complement_results <- complement_results |>
     dplyr::left_join(
-      inventory_data %>% dplyr::select(TreeID, DBH, X, Y),
+      inventory_data |> dplyr::select(TreeID, DBH, X, Y),
       by = c("neighbor_id" = "TreeID")
-    ) %>%
+    ) |>
     dplyr::rename(
       neighbor_DBH = DBH,
       neighbor_stem_base_x = X,
@@ -816,7 +814,7 @@ compute_structural_competition_indices <- function(
   # --------------------------------------------------
   CI_CZ_results <- compute_contact_zone_index(complement_results)
 
-  CI_CZ_results <- CI_CZ_results %>%
+  CI_CZ_results <- CI_CZ_results |>
     dplyr::mutate(
       CI_CZ_struct_norm = round(
         CI_CZ_struct /
@@ -833,8 +831,8 @@ compute_structural_competition_indices <- function(
   # --------------------------------------------------
   # Merge all competition indices results
   # --------------------------------------------------
-  competition_indices_all <- inventory_3d_CI_results %>%
-    dplyr::left_join(CI_CZ_results, by = c("TreeID" = "focal_id")) %>%
+  competition_indices_all <- inventory_3d_CI_results |>
+    dplyr::left_join(CI_CZ_results, by = c("TreeID" = "focal_id")) |>
     dplyr::left_join(CI_H_struct_results, by = c("TreeID" = "focal_id"))
 
   # --------------------------------------------------
@@ -881,14 +879,14 @@ compute_slope_aspect_dtm <- function(
   # --------------------------------------------------
   # Extract only sample trees
   # --------------------------------------------------
-  sample_tree_inventory <- inventory_data %>%
-    dplyr::filter(sample_tree == TRUE) %>%
+  sample_tree_inventory <- inventory_data |>
+    dplyr::filter(sample_tree == TRUE) |>
     dplyr::select(TreeID, X, Y)
 
   #if read_dtm = TRUE
   if (read_dtm == TRUE) {
     #read dtm file
-    dtm <- raster(file.path(read_path_dataset, dtm_filename))
+    dtm <- raster::raster(file.path(read_path_dataset, dtm_filename))
 
     # --------------------------------------------------
     # Compute slope and aspect rasters
@@ -996,7 +994,7 @@ remove_close_points <- function(
     cat(paste("\n--- Processing target TreeID", target_tree_id, "---\n"))
 
     # Filter points for the target TreeID
-    target_tree_points <- filter_poi(las, TreeID == target_tree_id)
+    target_tree_points <- lidR::filter_poi(las, TreeID == target_tree_id)
 
     # If the target tree was already removed or doesn't exist, skip
     if (nrow(target_tree_points@data) == 0) {
@@ -1021,13 +1019,13 @@ remove_close_points <- function(
     # Iterate over each TreeID
     for (tree_id in unique_tree_ids) {
       # Filter points for the current TreeID
-      tree_points <- filter_poi(las, TreeID == tree_id)
+      tree_points <- lidR::filter_poi(las, TreeID == tree_id)
 
       # Extract coordinates of the current TreeID
       coords <- as.matrix(tree_points@data[, c("X", "Y", "Z")])
 
       # Perform nearest neighbor search
-      nn_result <- get.knnx(target_coords, coords, k = 1, algorithm = "kd_tree")
+      nn_result <- FNN::get.knnx(target_coords, coords, k = 1, algorithm = "kd_tree")
 
       # Extract distances to the nearest neighbors
       distances <- nn_result$nn.dist
@@ -1075,7 +1073,7 @@ remove_close_points <- function(
         ". Removing all points of this TreeID.\n"
       ))
       # Remove all points of the TreeID
-      las <- filter_poi(las, TreeID != max_close_points_tree_id)
+      las <- lidR::filter_poi(las, TreeID != max_close_points_tree_id)
     }
 
     # Remove only the close points for each TreeID if they exceed the first threshold
@@ -1089,7 +1087,7 @@ remove_close_points <- function(
       }
 
       # Filter points for the current TreeID from the (potentially updated) las
-      tree_points <- filter_poi(las, TreeID == tree_id)
+      tree_points <- lidR::filter_poi(las, TreeID == tree_id)
 
       # Skip if the tree was already completely removed in the previous step
       if (nrow(tree_points@data) == 0) {
@@ -1100,7 +1098,7 @@ remove_close_points <- function(
       coords <- as.matrix(tree_points@data[, c("X", "Y", "Z")])
 
       # Perform nearest neighbor search
-      nn_result <- get.knnx(target_coords, coords, k = 1, algorithm = "kd_tree")
+      nn_result <- FNN::get.knnx(target_coords, coords, k = 1, algorithm = "kd_tree")
 
       # Extract distances to the nearest neighbors
       distances <- nn_result$nn.dist

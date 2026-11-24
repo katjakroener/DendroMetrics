@@ -2,9 +2,6 @@
 ## 01 Normalizing coords ##
 ###########################
 
-#library(lidR)
-#library(dplyr)
-
 #' After Whole point cloud inventory has been conducted, coordinates of
 #' individual trees are now normalized to a local coordinate system centered
 #' at (minx, miny, minz).
@@ -49,7 +46,7 @@ normalize_coords <- function(
   )
 
   #Get all tree ids
-  tree_ids <- gsub("\\.las$", "", tree_list)
+  tree_ids <- sub("\\.la[sz]$", "", tree_list, ignore.case = TRUE)
 
   #Initialize list to store normalized crowns
   tree_las_list <- vector("list", length(tree_list))
@@ -57,9 +54,7 @@ normalize_coords <- function(
 
   #Loop through trees in list
   for (i in seq_along(tree_list)) {
-    this_id <- tree_list[i]
-    #remove .las
-    this_id <- gsub("\\.las$", "", this_id)
+    this_id <- tree_ids[i]
 
     if (verbose) {
       cat("Processing TreeID:", this_id, " (", i, "/", length(tree_list), ")\n")
@@ -100,11 +95,11 @@ normalize_coords <- function(
       lidR::plot(tree_points, color = "Classification", bg = "grey20", size = 3)
     }
     #print message how many points were removed as noise
-    num_noise <- sum(tree_points@data$Classification == LASNOISE)
+    num_noise <- sum(tree_points@data$Classification == lidR::LASNOISE)
     cat("Removed", num_noise, "noise points from", this_id, "\n")
 
     # keep non-noise points
-    tree_points <- filter_poi(tree_points, Classification != LASNOISE)
+    tree_points <- lidR::filter_poi(tree_points, Classification != lidR::LASNOISE)
 
     # ----------------------------
     # 1️⃣ Normalize coordinates to local system (minx, miny, minz)
@@ -116,8 +111,9 @@ normalize_coords <- function(
     min_z <- min(tree_points@data$Z)
 
     # Normalize coordinates by subtracting minimum values
-    tree_points@data <- tree_points@data %>%
-      mutate(X = X - min_x, Y = Y - min_y, Z = Z - min_z)
+    tree_points@data <- dplyr::mutate(
+      tree_points@data, X = X - min_x, Y = Y - min_y, Z = Z - min_z
+    )
 
     #summary(tree_points@data[, c("X","Y","Z")])
 
@@ -216,7 +212,7 @@ normalize_coords <- function(
     if (save_las) {
       output_filename <- paste0(this_id, save_pattern)
       output_pathname <- paste0(save_path, "/", output_filename)
-      writeLAS(tree_points, output_pathname)
+      lidR::writeLAS(tree_points, output_pathname)
     }
   }
 
@@ -245,7 +241,7 @@ normalize_coords_clean <- function(
   )
 
   for (file in tree_list) {
-    this_id <- gsub("\\.las$", "", file)
+    this_id <- sub("\\.la[sz]$", "", file, ignore.case = TRUE)
 
     if (verbose) {
       cat("Processing:", this_id, "\n")
@@ -266,13 +262,13 @@ normalize_coords_clean <- function(
 
     #show noise points if first tree
     if (file == tree_list[1]) {
-      plot(tree, color = "Classification", bg = "grey20", size = 3)
+      lidR::plot(tree, color = "Classification", bg = "grey20", size = 3)
     }
     # keep non-noise points
-    tree <- filter_poi(tree, Classification != LASNOISE)
+    tree <- lidR::filter_poi(tree, Classification != lidR::LASNOISE)
 
     #print message how many points were removed as noise
-    num_noise <- sum(tree@data$Classification == LASNOISE)
+    num_noise <- sum(tree@data$Classification == lidR::LASNOISE)
     cat("Removed", num_noise, "noise points from", this_id, "\n")
 
     # ----------------------------
