@@ -7,66 +7,15 @@
 
 ## Set up ----------------------------------------------------------------------
 
-#load libraries
+# Load path helpers and select a compatible CSP installation.
 source("R/metric_paths.R")
 # metric_root <- metric_data_root()
 
-# 2. Detach the package if it is currently loaded
-if ("package:CspStandSegmentation" %in% search()) {
-  detach("package:CspStandSegmentation", unload = TRUE, character.only = TRUE)
-}
-
-# 3. Define the new library folder and create it if it doesn't exist
-lib_stem <- file.path(tempdir(), "stem_lib") # Replace with a permanent path if needed
-if (!dir.exists(lib_stem)) {
-  dir.create(lib_stem, recursive = TRUE)
-}
-
-# Set the environment variable so metric_load_csp() can find it
-Sys.setenv(TREE_SPACE_CSP_STEM_LIBRARY = lib_stem)
-
-# 4. Install the specific branch into the new library
-# Note: Use "JulFrey/CspStandSegmentation" instead of the full URL
-devtools::install_github(
-  "JulFrey/CspStandSegmentation",
-  ref = "StemInventory",
-  lib = lib_stem,
-  force = TRUE
-)
-
-# 5. Load the package from the custom library
+# Install once in a fresh R session:
+# remotes::install_github("JulFrey/CspStandSegmentation@40ac127a2860e23d912808694710266f7d7742ab")
+# Optionally set TREE_SPACE_CSP_STEM_LIBRARY to its existing library.
 metric_load_csp("TREE_SPACE_CSP_STEM_LIBRARY")
-
-# 6. Verify the loaded version and branch details from that specific library
-packageDescription("CspStandSegmentation", lib.loc = lib_stem)
-
-# detach(CspStandSegmentation)
-# lib_stem =
-# devtools::install_github(
-#   'https://github.com/JulFrey/CspStandSegmentation',
-#   ref = "StemInventory",
-#   lib = lib_stem,
-#   force = TRUE
-# )
-# metric_load_csp("TREE_SPACE_CSP_STEM_LIBRARY")
-# packageDescription("CspStandSegmentation")
-# library(lidR)
-# library(deldir)
-# library(dplyr)
-# library(sf)
-# library(rgl)
-# library(viridis)
-# library(alphashape3d)
-# library(geometry)
-# library(FNN)
-# library(RANN)
-# library(ggplot2)
-# library(torch)
-# torch::torch_randn(2, 3)
-# library(torchvision)
-# library(data.table)
-# library(raster)
-# library(FNN)
+metric_check_stem_csp()
 
 #load functions
 source("R/BX_crown_metrics_master.R")
@@ -77,35 +26,6 @@ source("R/D1_complementarity.R")
 source("R/E2_competition_indices.R")
 source("R/Ex_neighborhood_functions.R")
 source("R/Ez_Neighborhood_helper.R")
-
-
-## Set up CPU device for torch and load the stem quality CNN model checkpoint
-# Load the working checkpoint explicitly on CPU
-ckpt <- metric_checkpoint()
-stopifnot(file.exists(ckpt))
-
-cpu <- torch::torch_device("cpu")
-
-obj <- CspStandSegmentation::circlecnn_load_checkpoint(
-  ckpt,
-  device = cpu,
-  use_pretrained = FALSE
-)
-obj$model$eval()
-
-# Replace the cache used internally by .predict_circle()
-if (!exists(".stemq_cache", envir = .GlobalEnv, inherits = FALSE)) {
-  assign(
-    ".stemq_cache",
-    new.env(parent = emptyenv()),
-    envir = .GlobalEnv
-  )
-}
-
-.stemq_cache$ctx <- list(
-  model = obj$model,
-  device = cpu
-)
 
 
 # ## Configurations ------------------------------------------------------------------
@@ -143,6 +63,42 @@ metrics_computation <- function(
   save_path <- read_path_dataset
   save_path_intermediate <- paste0(read_path_dataset, "/intermediate_results/")
 
+  # The neighborhood helpers use the historical single-plot configuration.
+  config <- list(
+    plot_name = plot_name,
+    read_pattern = "_plot.laz",
+    plot_filename = if (is.null(plot_filename)) paste0(plot_name, "_plot.laz") else plot_filename,
+    tree_pattern = "_norm\\.las$",
+    make_plots = FALSE
+  )
+  i <- 1L
+
+  # These stages write directly to disk, including intermediates. Refuse to
+  # replace previous results unless explicitly requested; there is no rollback.
+  output_names <- c(
+    "01_crown_ratios.csv", "02_crown_centroids.csv", "03_volume_asymmetry.csv",
+    "04_compactness_+_alphashapes.csv", "05_global_asymmetry.csv",
+    "06_surface_roughness.csv", "07_crown_pca.csv", "08_sinuosity.csv",
+    "All_Crown_Metrics_final.csv", "Crown_alphashapes.rds", "error_log.txt",
+    paste0(plot_name, "_stem_and_crown_metrics.csv"),
+    paste0(plot_name, "_stem_bending_profiles.csv"),
+    "C_radial_indices.csv", "D_radial_and_3D_indices.csv", "F_complementarity.csv",
+    "G_all_competition_indices.csv",
+    "Structural_neighbors_results"
+  )
+  outputs <- c(file.path(save_path_intermediate, output_names),
+    file.path(save_path, paste0(plot_name, "_all_individual_tree_metrics.csv")),
+    file.path(save_path, paste0(plot_name, "_inventory_summary.csv")),
+    file.path(save_path, "All_external_drivers.csv"))
+  existing <- outputs[file.exists(outputs) | dir.exists(outputs)]
+  if (dir.exists(file.path(save_path_intermediate, "Structural_neighbors_results"))) {
+    stop("Structural-neighbor results already exist; use a fresh working copy to avoid reusing stale focal results.")
+  }
+  if (!overwrite && length(existing)) {
+    stop("Metric outputs already exist; use a fresh working copy or explicitly set overwrite = TRUE: ",
+         paste(existing, collapse = ", "))
+  }
+
   #prepare input data
   #input_data <- prepare_input_data(read_path_dataset, config, i = i)
 
@@ -153,7 +109,8 @@ metrics_computation <- function(
     meta_data <- read.csv(paste0(read_path, "/Metadata_master.csv"), sep = ";")
   }
   #head(meta_data)
-  meta_data_plot <- meta_data %>% dplyr::filter(plot_name == .env$plot_name)
+  meta_data_plot <- dplyr::filter(meta_data, plot_name == .env$plot_name)
+  if (nrow(meta_data_plot) != 1L) stop("Expected exactly one metadata row for plot: ", plot_name)
   head(meta_data_plot)
 
   ## Read in csv data ------------------------------------------------------------
@@ -178,7 +135,7 @@ metrics_computation <- function(
   }
 
   ## Keep only sample trees (tree_data$SampleTree == TRUE)
-  tree_data <- tree_data %>% filter(SampleTree == TRUE)
+  tree_data <- dplyr::filter(tree_data, SampleTree == TRUE)
   # Keep only trees that are in sample_ids$TreeID
   #read sample_ids
   sample_ids <- read.csv(
@@ -198,7 +155,27 @@ metrics_computation <- function(
     )
   }
   #keep only those lines with TreeID_short in sample_ids$TreeID
-  tree_data <- tree_data %>% filter(TreeID_short %in% sample_ids$TreeID)
+  tree_data <- dplyr::filter(tree_data, TreeID_short %in% sample_ids$TreeID)
+  missing_samples <- setdiff(as.character(sample_ids$TreeID), as.character(tree_data$TreeID_short))
+  if (length(missing_samples)) stop("Sample IDs missing from prepared sample-tree data: ",
+                                    paste(missing_samples, collapse = ", "))
+  if (meta_data_plot$dataset_type == "neighbors_explicit") {
+    neighbor_file <- file.path(save_path_intermediate, "Ea_proximity_neighbors.RData")
+    if (!file.exists(neighbor_file)) stop("Missing proximity-neighbor input: ", neighbor_file)
+    neighbor_env <- new.env(parent = emptyenv())
+    load(neighbor_file, envir = neighbor_env)
+    if (!exists("proximity_neighbors", envir = neighbor_env, inherits = FALSE) ||
+        !is.list(neighbor_env$proximity_neighbors)) {
+      stop("Proximity-neighbor input must contain a named proximity_neighbors list.")
+    }
+    proximity_neighbors <- neighbor_env$proximity_neighbors
+    missing_focals <- setdiff(as.character(tree_data$TreeID_short), names(proximity_neighbors))
+    if (length(missing_focals)) stop("Proximity-neighbor input lacks sample IDs: ",
+                                   paste(missing_focals, collapse = ", "))
+    # A pre-existing list may include old focal trees. Restrict it to the
+    # current samples; neighbor candidates are left unchanged.
+    proximity_neighbors <- proximity_neighbors[as.character(tree_data$TreeID_short)]
+  }
 
   head(tree_data)
 
@@ -223,6 +200,9 @@ metrics_computation <- function(
   file_ids <- gsub(".las", "", basename(files))
   file_ids <- gsub("_norm_downsC$", "", file_ids)
   files <- files[file_ids %in% tree_data$TreeID]
+  if (!length(files)) stop("No downsampled sample-tree files match the prepared tree data.")
+  missing_downsampled <- setdiff(as.character(tree_data$TreeID), file_ids[file_ids %in% tree_data$TreeID])
+  if (length(missing_downsampled)) stop("Missing downsampled trees: ", paste(missing_downsampled, collapse = ", "))
   files
 
   tree_list <- list()
@@ -263,9 +243,10 @@ metrics_computation <- function(
   ## Read in normalized but not downsampled .las files ----------------------------------------------------------
 
   # Sample tree IDs only
-  sample_ids <- tree_data %>%
-    filter(SampleTree == TRUE) %>%
-    pull(TreeID)
+  sample_ids <- dplyr::pull(
+    dplyr::filter(tree_data, SampleTree == TRUE),
+    TreeID
+  )
 
   files <- list.files(
     path = read_path_las2,
@@ -274,52 +255,49 @@ metrics_computation <- function(
   )
 
   # Extract TreeID from filename: ".../NO_12_FS_0_norm.las" -> "NO_12_FS_0"
-  file_ids <- basename(files) %>%
-    sub("\\.las$", "", .) %>% # remove extension
-    sub("_norm$", "", .) # remove suffix
+  file_ids <- sub("_norm$", "", sub("\\.las$", "", basename(files)))
 
   # Keep only files that are sample trees
   files_keep <- files[file_ids %in% sample_ids]
   ids_keep <- file_ids[file_ids %in% sample_ids]
+  missing_normalized <- setdiff(as.character(sample_ids), ids_keep)
+  if (length(missing_normalized)) stop("Missing normalized sample trees: ", paste(missing_normalized, collapse = ", "))
 
   # Read only sample-tree LAS files
   tree_list2 <- lapply(files_keep, lidR::readLAS)
   names(tree_list2) <- ids_keep
 
-  #Plot first tree to check
-  lidR::plot(tree_list2[[1]], color = "Z", size = 3, bg = "grey20")
-
   ## Run stem metrics master function --------------------------------------------
 
-  #load CNN checkpoint path
-  .stemq_cache <- new.env(parent = emptyenv())
-  .stemq_cache$ctx <- make_circle_ctx()
-  assign(".stemq_cache", .stemq_cache, envir = .GlobalEnv)
+  # Download once if needed; prediction loads and caches the model on CPU.
+  ckpt <- metric_checkpoint()
 
   #adapt crown_metrics_results sh
   #rename sh to sh_notanalysis
-  crown_metrics_results <- crown_metrics_results %>%
-    dplyr::rename(sh_notanalysis = sh)
+  crown_metrics_results <- dplyr::rename(
+    crown_metrics_results,
+    sh_notanalysis = sh
+  )
   #for conifers (PA, PS, PM) use cbh as sh for stem metrics,
   # for broadleaves keep sh_notanalysis (which is cbh)
-  crown_metrics_results <- crown_metrics_results %>%
-    mutate(
-      sh = ifelse(
-        Species %in% c("PA", "PS", "PM"),
-        cbh,
-        sh_notanalysis
-      )
+  crown_metrics_results <- dplyr::mutate(
+    crown_metrics_results,
+    sh = ifelse(
+      Species %in% c("PA", "PS", "PM"),
+      cbh,
+      sh_notanalysis
     )
+  )
 
   #if species is conifer and ORIGINAL sh is lower than cbh, set sh to sh_notanalysis (which is original sh)
-  crown_metrics_results <- crown_metrics_results %>%
-    mutate(
-      sh = ifelse(
-        Species %in% c("PA", "PS", "PM") & sh_notanalysis < cbh,
-        sh_notanalysis,
-        sh
-      )
+  crown_metrics_results <- dplyr::mutate(
+    crown_metrics_results,
+    sh = ifelse(
+      Species %in% c("PA", "PS", "PM") & sh_notanalysis < cbh,
+      sh_notanalysis,
+      sh
     )
+  )
 
   # #set sh and sh_notanalysis to 19.57 for TreeID_short == 89
   # crown_metrics_results <- crown_metrics_results %>%
@@ -327,17 +305,6 @@ metrics_computation <- function(
   #     sh = ifelse(TreeID_short == 89, 19.57, sh),
   #     sh_notanalysis = ifelse(TreeID_short == 89, 19.57, sh_notanalysis)
   #   )
-
-  #verify cpu
-  ctx_used <- getFromNamespace(
-    ".get_circle_ctx",
-    "CspStandSegmentation"
-  )()
-
-  print(ctx_used$device)
-  print(identical(ctx_used$model, obj$model))
-  print(environment(process_trunk_slices_KK))
-  print(find.package("CspStandSegmentation"))
 
   start_time2 <- Sys.time()
   stem_metrics_results <- stem_metrics_master(
@@ -414,12 +381,10 @@ metrics_computation <- function(
         sep = ";"
       )
     }
-    #replace Species == "Quersp" with "QR"
-    inventory_data$Species <- gsub("Quersp", "QR", inventory_data$Species)
     head(inventory_data)
 
     #keep only the lines in tree_data$TreeID
-    inventory_data_sub <- inventory_data %>% filter(sample_tree == TRUE)
+    inventory_data_sub <- inventory_data[, c("TreeID", "distance_to_hull"), drop = FALSE]
 
     ##read all individual tree metrics again
     #all_tree_metrics <- read.csv(paste0(
@@ -431,13 +396,17 @@ metrics_computation <- function(
     #head(all_tree_metrics)
 
     #merge distance to hull to all tree metrics
+    if (anyDuplicated(inventory_data_sub$TreeID)) stop("Duplicate TreeIDs in corrected inventory.")
     all_tree_metrics2 <- merge(
       all_tree_metrics,
       inventory_data_sub[, c("TreeID", "distance_to_hull")],
       by.x = "TreeID_short",
-      by.y = "TreeID"
+      by.y = "TreeID",
+      all.x = TRUE,
+      sort = FALSE
     )
     head(all_tree_metrics2)
+    if (nrow(all_tree_metrics2) != nrow(all_tree_metrics)) stop("Inventory join changed the number of sample trees.")
 
     #write it again
     write.csv(
@@ -463,23 +432,14 @@ metrics_computation <- function(
 
     #if input_data$all_tree_data is not in right format, skip to next
     if (ncol(input_data$all_tree_data) == 1) {
-      warning(
-        "input_data$all_tree_data has only one column, skipping to next dataset!"
-      )
-      next
+      stop("Cannot run neighborhood analysis: all-tree data are malformed.")
     }
     if (is.na(input_data$all_tree_data$offset_x[1])) {
-      warning(
-        "input_data$all_tree_data$offset_x has NAs, skipping to next dataset!"
-      )
-      next
+      stop("Cannot run neighborhood analysis: missing offsets.")
     }
-    if (typeof(input_data$all_tree_data$TreeID) != "integer") {
-      warning(
-        "input_data$all_tree_data$TreeID is not of type integer, skipping to next dataset!"
-      )
-      next
-    }
+    ids_numeric <- suppressWarnings(as.numeric(as.character(input_data$all_tree_data$TreeID)))
+    if (anyNA(ids_numeric)) stop("Neighborhood analysis requires numeric short TreeIDs.")
+    input_data$all_tree_data$TreeID <- ids_numeric
 
     ## Neighborhood part ###########################################################
 
@@ -496,7 +456,7 @@ metrics_computation <- function(
       inventory_data = inventory_data,
       plot_name = plot_name,
       save_path = save_path,
-      make_plot = TRUE
+      make_plot = config$make_plots
     )
 
     ## Read and prepare csv data ----------------------------------------------------------
@@ -504,12 +464,12 @@ metrics_computation <- function(
     ## Merge
     all_data <- merge(
       inventory_data,
-      tree_data,
+      input_data$all_tree_data,
       by = "TreeID",
       all.x = TRUE
-    ) %>%
-      dplyr::rename(DBH = DBH.x) %>%
-      dplyr::select(-DBH.y)
+    )
+    all_data <- dplyr::rename(all_data, DBH = DBH.x)
+    all_data <- dplyr::select(all_data, -DBH.y)
 
     ## 3. Inventory competition indices ---------------------------------------------
 
@@ -539,6 +499,8 @@ metrics_computation <- function(
       plot_las = plot_las,
       sample_ids = sample_ids
     )
+    missing_plot_trees <- setdiff(as.character(sample_ids), names(sample_trees_las))
+    if (length(missing_plot_trees)) stop("Sample trees missing from plot cloud: ", paste(missing_plot_trees, collapse = ", "))
 
     # Compute 3D competition indices
     CIs_3D_df <- compute_3D_competition(
@@ -581,11 +543,7 @@ metrics_computation <- function(
       #   min_hull_distance = 5
       # )
 
-      # Read proximity neighbors from file (.Rdata)
-      load(file.path(
-        save_path_intermediate,
-        "Ea_proximity_neighbors.Rdata"
-      ))
+      # The proximity list was checked against current sample IDs before writing metrics.
 
       # Structural neighbor identification
       results <- run_structural_neighbor_identification(
@@ -614,7 +572,7 @@ metrics_computation <- function(
 
       results_merged <- compute_crown_complementarity(
         neighbors_data = neighbors_data,
-        read_path_las = read_path_las,
+        read_path_las = read_path_las2,
         tree_pattern = config$tree_pattern,
         tree_data = input_data$all_tree_data,
         output_csv_path = file.path(

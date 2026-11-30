@@ -1,8 +1,22 @@
-## DRAFT: run from the DendroMetrics repository root.
+# TODO — check when resuming work (see Scripts/WORKFLOW.md for details):
+# - Run sections deliberately on a separate working copy; existing outputs and
+#   structural-neighbor directories can stop a rerun and partial files remain.
+# - SB_1 currently uses sample IDs 11 and 16. Tree 22 remains absent from the
+#   corrected inventory; reconcile its inventory entry before including it again.
+# - On fresh SB_1 data, verify 3D competition, structural neighbors,
+#   complementarity and terrain; check proximity-list coverage and worker errors.
+# - Resolve the R shutdown crash and verify a clean process exit and model runtime.
+# - Review manuscript descriptions against code, especially maximum crown radius,
+#   stem-cleaning IQR multiplier (0.7 vs 1.5), and JF's circle-fitting wording.
+# - Confirm the shared example has the needed SB_1 point clouds and prepared
+#   inputs, and review annotations and plot choice before running.
+## WORK IN PROGRESS: run selected sections from the DendroMetrics repository root.
+## This is not a validated one-click pipeline; see README.md and Scripts/WORKFLOW.md.
 
 # Information and Setup ------------------------------------------------------
 
 ## Data needed and format requirements
+# Draft description (review against code): The primary crown base height was defined as the lowest point of the primary live crown and used to extract crown points as points above this height for the computation of all further crown-related space exploration metrics. Similarly, the secondary crown base height was defined as the lowest point of the secondary live crown. For trees with a secondary crown of relevant size, the secondary crown base height was used to extract crown points. Stem height was defined for broadleaved trees as the height of the first stem bifurcation, or, alternatively, as the height at which the diameter of the primary branches reached approximately one third of the stem diameter or the stem diameter fell below approximately 7 cm. For conifers, the latter criterion was generally applicable, but stem height was not used in subsequent analyses because within-crown point cloud quality was insufficient in most cases. The height of the lowest dead branch was additionally recorded to delineate the dead-branch zone in conifers.
 # 1. Either whole-forest plot point cloud or individual tree point clouds as .las or .laz files.
 #    Plot point clouds  must have a "TreeID" scalar field identifying individual trees.
 #    Individual tree files should be named after the pattern Dataset_Plot_Species_TreeID.laz/.las,
@@ -23,7 +37,7 @@
 ## Manually copy Example/Data to this new directory before running. Do not use
 ## Example/Data itself: preparation writes files into the selected directory.
 #DATA_DIR <- "example-output/data"
-DATA_DIR <- "C:/Users/Kroener/Documents/Example/Data/"
+DATA_DIR <- "example-output/data"
 
 example <- list(
   input_dir = "Example/Data", # untouched example inputs
@@ -68,6 +82,8 @@ source("Scripts/B_Metrics_Computation.R")
 set.seed(example$seed)
 
 ## A: Automate part 1: normalization and inventory ---------------------------
+## Run this section explicitly after choosing the plots; do not source this
+## whole file as a pipeline. Preparation may leave partial results.
 
 for (plot in plots) {
   preparation_automate_part(
@@ -84,7 +100,7 @@ for (plot in plots) {
 ## at a time for the selected plot, checking the outputs between sections.
 ## They use the working directory above and do not overwrite by default.
 
-# Select the plot to review. The second configured plot is currently SB_1.
+# Select plots[[2]] for SB_1 and run the plot-specific sections below.
 # SB_2 dataset_type is "Sample_only", so no inventory is available for SB_2.
 manual_plot <- plots[[1]]
 
@@ -98,23 +114,23 @@ manual_plot <- plots[[1]]
 # Optionally change individual values by TreeID or remove TreeIDs and run
 # manual_inventory_correction() again to view updated plots.
 # edits <- data.frame(TreeID = "1056", column = "DBH", value = 0.21)
-inventory <- manual_inventory_correction(
-  data_root = example$work_dir,
-  dataset = manual_plot$dataset,
-  plot = manual_plot$plot,
+# inventory <- manual_inventory_correction(
+  # data_root = example$work_dir,
+  # dataset = manual_plot$dataset,
+  # plot = manual_plot$plot,
   #edits = edits,
-  remove_ids = character(),
-  min_height = NULL,
-  use_gam = TRUE,
-  gam_settings = list(
-    quantile_l = 0.02,
-    quantile_u = 0.9,
-    min_dbh = 0.1,
-    correct_na = TRUE,
-    correct_na_height = 20
-  ),
-  make_plots = TRUE
-)
+  # remove_ids = character(),
+  # min_height = NULL,
+  # use_gam = TRUE,
+  # gam_settings = list(
+  #   quantile_l = 0.02,
+  #   quantile_u = 0.9,
+  #   min_dbh = 0.1,
+  #   correct_na = TRUE,
+  #   correct_na_height = 20
+  # ),
+  # make_plots = TRUE
+# )
 
 
 # Proximity neighbors (plot datasets only; skip for sample-only SB_2).
@@ -122,14 +138,14 @@ inventory <- manual_inventory_correction(
 # optional TreeID_exclude.csv; no IDs are excluded if the file is absent.
 # This is separate from the ground-only rule for splitting and normalization.
 
-neighbors <- prepare_cbh_neighbors(
-  data_root = example$work_dir,
-  dataset = manual_plot$dataset,
-  plot = manual_plot$plot,
-  plot_filename = manual_plot$plot_filename,
-  radius = 10
-)
-ids_for_cbh <- unique(c(names(neighbors), unlist(neighbors)))
+# neighbors <- prepare_cbh_neighbors(
+#   data_root = example$work_dir,
+#   dataset = manual_plot$dataset,
+#   plot = manual_plot$plot,
+#   plot_filename = manual_plot$plot_filename,
+#   radius = 10
+# )
+# ids_for_cbh <- unique(c(names(neighbors), unlist(neighbors)))
 
 
 ## Annotate CBH. For a plot, restrict to the sample trees and neighbors:
@@ -140,67 +156,56 @@ ids_for_cbh <- unique(c(names(neighbors), unlist(neighbors)))
 #   ids = ids_for_cbh
 # )
 # For sample-only SB_2, annotate all normalized trees instead:
-annotate_cbh(
-  example$work_dir,
-  manual_plot$dataset,
-  manual_plot$plot,
-  overwrite = TRUE
-)
+# annotate_cbh(
+#   example$work_dir,
+#   manual_plot$dataset,
+#   manual_plot$plot,
+#   overwrite = FALSE
+# )
 #Save crown_base_heights.csv in the app, then close it before the next step.
 
 ## Create notes once, review the HTML snapshots, and edit cbh_notes.csv.
-notes <- prepare_cbh_notes(
-  example$work_dir,
-  manual_plot$dataset,
-  manual_plot$plot
-)
-review_cbh(example$work_dir, manual_plot$dataset, manual_plot$plot)
+# notes <- prepare_cbh_notes(
+#   example$work_dir,
+#   manual_plot$dataset,
+#   manual_plot$plot
+# )
+# review_cbh(example$work_dir, manual_plot$dataset, manual_plot$plot)
 ## Read reviewed species from the notes, then preview filename changes.
 ## Missing species use the metadata fallback in finish_preparation().
-notes_reviewed <- manual_csv(
-  file.path(
-    manual_plot_path(example$work_dir, manual_plot$dataset, manual_plot$plot),
-    "cbh_notes.csv"
-  ),
-  c("TreeID", "species")
-)
-notes_reviewed$TreeID <- trimws(notes_reviewed$TreeID)
-notes_reviewed$species <- trimws(notes_reviewed$species)
-species_changes <- notes_reviewed[
-  !is.na(notes_reviewed$species) & nzchar(notes_reviewed$species),
-  c("TreeID", "species"),
-  drop = FALSE
-]
-rename_plan <- rename_normalized_species(
-  example$work_dir,
-  manual_plot$dataset,
-  manual_plot$plot,
-  species_changes,
-  dry_run = TRUE
-)
-print(rename_plan)
+# notes_reviewed <- manual_csv(
+#   file.path(manual_plot_path(example$work_dir, manual_plot$dataset, manual_plot$plot), "cbh_notes.csv"),
+#   c("TreeID", "species")
+# )
+# notes_reviewed$TreeID <- trimws(notes_reviewed$TreeID)
+# notes_reviewed$species <- trimws(notes_reviewed$species)
+# species_changes <- notes_reviewed[
+#   !is.na(notes_reviewed$species) & nzchar(notes_reviewed$species),
+#   c("TreeID", "species"), drop = FALSE
+# ]
+# rename_plan <- rename_normalized_species(
+#   example$work_dir, manual_plot$dataset, manual_plot$plot, species_changes, dry_run = TRUE
+# )
+# print(rename_plan)
 ## Inspect rename_plan before running this separate section:
-rename_normalized_species(
-  example$work_dir,
-  manual_plot$dataset,
-  manual_plot$plot,
-  species_changes,
-  dry_run = FALSE
-)
+# rename_normalized_species(
+#   example$work_dir, manual_plot$dataset, manual_plot$plot, species_changes, dry_run = FALSE
+# )
 
 ## After review, create tree-data tables and downsample annotated trees.
 ## This requires a CspStandSegmentation::fds version that supports spacing.
-finish_preparation(
-  example$work_dir,
-  manual_plot$dataset,
-  manual_plot$plot,
-  spacing = 0.5 #used for fps crown points downsampling
-)
+# finish_preparation(
+#   example$work_dir,
+#   manual_plot$dataset,
+#   manual_plot$plot,
+#   spacing = 0.5 #used for fps crown points downsampling
+# )
 ## Existing outputs stop each stage unless overwrite = TRUE. Later errors can
 ## still leave partial outputs; these functions do not provide rollback.
 
 # B: Metrics Computation -------------------------------------------------------
 
+## Run only after the plot's manual preparation and review are complete.
 for (plot in plots) {
   metrics_computation(
     data_root = example$work_dir,

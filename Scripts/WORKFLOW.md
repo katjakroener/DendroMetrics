@@ -5,6 +5,84 @@ Run scripts from the repository root and inspect them before running: many write
 directly into the input data tree and can overwrite existing files. Use a copy of
 the data for testing. Example preparation is partial; end-to-end comparison is pending.
 
+## WIP update: SB_1 (2026-11-30)
+
+`Scripts/B_Metrics_Computation.R` now creates its own single-plot neighborhood
+configuration, uses the requested plot filename, reads normalized full-resolution
+trees for complementarity, and keeps all individual-tree rows when attaching
+inventory distances. It refuses existing metric outputs by default; structural
+neighbor result directories must always be fresh because the helper resumes old
+focal results. Use a separate working copy: partial outputs have no rollback.
+The SB_1 metrics workflow needs its plot cloud, reviewed inventory, annotations,
+prepared tree data, normalized and downsampled trees, and
+`Ea_proximity_neighbors.RData`. The prepared SB_1 example includes normalized
+trees for the two selected samples and all their saved proximity-neighbor
+candidates, not every tree in the plot. It is intended to run the metrics stage
+for IDs 11 and 16; expanding the sample selection requires additional inputs
+and review. Use a fresh working copy.
+
+Run the read-only, limited check with
+`Rscript --vanilla Scripts/test_sb1_neighborhood_inputs.R path/to/prepared/SB/SB_1`.
+On the local prepared copy it computed radial indices for the two trees in the
+existing metrics table, and noted that sample ID 22 was absent from that table.
+The stem-and-crown intermediate contains IDs 11, 16 and 22; the old inventory
+join filtered on `sample_tree` and dropped 22. The new left join preserved all
+three intermediate rows in the check. The local R subprocess printed successful
+checks but exited with Windows status -1073741819, consistent with the previously observed R
+shutdown issue. This is not a clean end-to-end SB_1 run: 3D competition,
+structural neighbors, complementarity and terrain remain unverified. The local
+copy's sample list then had three trees, not the five in the historical input
+inspection below; do not mix these test configurations.
+
+In a fresh copy on 2026-11-30, the current three-tree metrics workflow stopped
+before writing outputs because its proximity list lacks ID 22; the corrected
+inventory also lacks ID 22. A separate diagnostic copy restricted to IDs 11
+and 16 completed the crown stage but could not load Torch Lantern for stem
+metrics; its shell-launched R process then exited with -1073741819. Neither
+attempt established a full run or produced a driver CSV. Reconcile the inventory
+and proximity list rather than silently dropping ID 22. Subsequently, the user
+requested limiting the local and repository SB_1 sample lists to IDs 11 and 16.
+A downstream-only diagnostic using the existing two-tree metrics wrote a two-row
+driver CSV after structural-neighbor and complementarity steps; it printed a
+completion marker but exited with -1073741819. It is not an end-to-end run.
+
+The first fresh two-tree end-to-end attempt with R 4.5.1 saved metrics for
+both trees, then stopped before saving drivers because multisession structural
+workers could not find `readLAS`. Its outputs and log are retained at
+`C:/Users/Kroener/Documents/Example/SB_1-computation-check-20261130`.
+The structural worker now explicitly loads `lidR` and `sf`; a synthetic
+multisession test saved results for both focal trees, although R again exited
+with -1073741819. `Scripts/test_structural_parallel_packages.R` exercises this
+package-loading fix; it is not scientific validation.
+
+The fixed end-to-end rerun in the fresh local copy
+`C:/Users/Kroener/Documents/Example/SB_1-computation-check-20261130-fixed`
+reached `FULL_WORKFLOW_COMPLETED` and saved both final CSVs under `SB/SB_1`.
+An independent read verified two rows for IDs 11 and 16 in each file: 125
+columns in `SB_1_all_individual_tree_metrics.csv` and 89 in
+`All_external_drivers.csv`. The process reported 29 warnings without their
+details in the log and exited with Windows status -1073741819 after the
+completion marker; clean shutdown and the warning causes remain unresolved.
+These checks confirm file production and IDs, not scientific validity.
+
+Before writing metrics for explicit-neighbor plots, B now checks that the saved
+proximity list covers the current prepared sample IDs and restricts focal trees
+to those samples. Regenerate or review the list if inventory sample flags have
+changed; coverage alone does not verify neighbor candidates. Worker errors or
+missing focal results stop the structural-neighbor stage rather than silently
+combining partial output. Partial files remain and require a fresh working copy.
+`Rscript --vanilla Scripts/test_structural_worker_failure.R` checks that control
+flow with synthetic workers, not real point-cloud processing.
+
+The manuscript and supplementary comments are quoted draft descriptions, not
+verified executable specifications. Reconcile the manuscript's centroid-based
+maximum-radius definition with the supplement's crown-base definition; the
+stem caller's `iqr_mult = 0.7` differs from the supplement's 1.5. Placeholder
+citations and JF's circle-fitting wording suggestion remain unresolved. Relative
+height, volume and 3D-radius variation are downstream statistical calculations,
+not computed by the individual metric functions. The comments do not assert
+scientific equivalence to the manuscript; review other discrepancies as well.
+
 ## Sequence and alternatives
 
 1. **A automated** (`A_Preparation_automate_part.R`): reads `Metadata_master.csv`,
@@ -53,6 +131,25 @@ see `Scripts/Statistical_Analysis/Q2/Q2_clean_README.md`.
 
 ## Local paths
 
+For the newer `Scripts/B_Metrics_Computation.R` stem workflow, install the
+compatible package once in a fresh R session:
+
+```r
+remotes::install_github("JulFrey/CspStandSegmentation@40ac127a2860e23d912808694710266f7d7742ab")
+```
+
+Optionally set `TREE_SPACE_CSP_STEM_LIBRARY` to the library containing that
+package before sourcing B. The first stem run downloads the pinned checkpoint
+into the user's DendroMetrics cache and checks its SHA-256; subsequent runs
+reuse it. The first run needs internet access and the R package `digest`. An
+optional `CNN_CHECKPOINT` path overrides the download (the user supplies and
+is responsible for validating that file). B's stem code no longer requires a
+CSP source checkout. Restart R when switching incompatible package versions.
+Other dependencies, including torch's native libraries, must also be installed.
+
+The following notes describe the older scripts and have not been revalidated
+for the newer B workflow:
+
 Set these in R before starting A, F or G; do not put private paths into shared
 files. `TREE_SPACE_DATA_DIR` must already exist. The CSP source checkout is
 needed for F because it sources two files and the adapted stem implementation.
@@ -90,12 +187,11 @@ The local file is 22,118,147 bytes and has SHA-256
 `c613bc2d4eb289d54de0a50931212fb230ebf516ce6fced57c423f8d465eaf14`.
 Check a download against that hash before use. This identifies the observed
 checkpoint; scientific output equivalence is still untested. The
-repository's `R/C1_Stem_quality_fit.R` contains the local
+repository's `R/C1_stem_quality_fit.R` contains the local
 `process_trunk_slices_KK` adaptation and CPU prediction; do not replace it
 with upstream code without an output comparison. Other CSP source files are
-still sourced from the specified checkout. The script also has a separate
-`make_circle_ctx()` download path using a moving branch; its interaction with
-the CPU predictor needs validation. A pinned checkout alone is not a guarantee
+still sourced from the specified checkout by the older workflows where applicable.
+A pinned checkpoint alone is not a guarantee
 of scientific equivalence or license clearance for redistributing data/models.
 
 R 4.6.2 was installed separately for testing, not as a proven project

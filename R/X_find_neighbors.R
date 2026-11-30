@@ -1007,6 +1007,9 @@ identify_structural_neighbors_parallel <- function(
         }
       )
     },
+    # Multisession workers have a fresh search path. The worker and
+    # process_focal_tree use unqualified lidR and sf functions.
+    future.packages = c("lidR", "sf"),
     future.seed = TRUE
   )
 
