@@ -54,6 +54,14 @@
 #'
 #' @examples
 #' @export
+# Draft description (review against code):
+# Crown ratio metrics were calculated from crown base height, tree height, maximum crown radius and the height of the latter.
+# Crown ratios were calculated based on the manually annotated crown base heights, together with previously computed tree heights and maximum crown radii.
+# The maximum horizontal crown radius was defined as the horizontal distance from the crown centre at the crown base (CBH ±0.2 m).
+# The crown depth ratio was computed as the ratio of crown length to tree height, and the crown slenderness ratio as the ratio of the maximum horizontal crown radius to the crown length.
+# The top heaviness was defined as the ratio of the height of this maximum crown radius to tree height, following Pretzsch et al. (XX).
+# The sun crown ratio is the proportion of crown length above the height of the maximum horizontal crown radius to the total crown length.
+# Manuscript also states: The maximum crown radius was defined as the horizontal distance between the crown centroid and the farthest point in the crown.
 crown_ratios <- function(
   tree_list = tree_list,
   tree_data = NULL,

@@ -24,13 +24,47 @@ metric_csp_source <- function(filename) {
 
 metric_checkpoint <- function() {
   path <- Sys.getenv("CNN_CHECKPOINT", unset = "")
-  if (!nzchar(path)) {
-    path <- metric_csp_source("CNN_MobileNetV3Large_v1.pt")
+  if (nzchar(path)) {
+    if (!file.exists(path)) stop("Missing CNN checkpoint: ", path)
+    return(normalizePath(path, winslash = "/", mustWork = TRUE))
   }
-  if (!file.exists(path)) {
-    stop("Missing CNN checkpoint: ", path)
+
+  if (!requireNamespace("digest", quietly = TRUE)) {
+    stop("Install the R package 'digest' to verify the downloaded CNN checkpoint.")
+  }
+  sha <- "c613bc2d4eb289d54de0a50931212fb230ebf516ce6fced57c423f8d465eaf14"
+  cache <- file.path(tools::R_user_dir("DendroMetrics", "cache"), "checkpoints")
+  dir.create(cache, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(cache)) stop("Cannot create CNN checkpoint cache: ", cache)
+  path <- file.path(cache, paste0("CNN_MobileNetV3Large_v1-", substr(sha, 1, 12), ".pt"))
+  valid <- function(file) {
+    file.exists(file) && identical(digest::digest(file = file, algo = "sha256"), sha)
+  }
+  if (!valid(path)) {
+    url <- paste0(
+      "https://raw.githubusercontent.com/JulFrey/CspStandSegmentation/",
+      "40ac127a2860e23d912808694710266f7d7742ab/R/CNN_MobileNetV3Large_v1.pt"
+    )
+    tmp <- tempfile("checkpoint-", tmpdir = cache, fileext = ".pt")
+    on.exit(unlink(tmp), add = TRUE)
+    message("Downloading the stem CNN checkpoint to ", cache)
+    tryCatch(
+      utils::download.file(url, tmp, mode = "wb", quiet = TRUE),
+      error = function(e) stop("Cannot download the stem CNN checkpoint; check internet access: ", conditionMessage(e))
+    )
+    if (!valid(tmp)) stop("Downloaded CNN checkpoint failed SHA-256 verification.")
+    # Do not replace an existing file until the new download is verified.
+    if (!file.copy(tmp, path, overwrite = TRUE)) stop("Cannot save checkpoint to cache: ", path)
   }
   normalizePath(path, winslash = "/", mustWork = TRUE)
+}
+
+metric_check_stem_csp <- function() {
+  if (!requireNamespace("CspStandSegmentation", quietly = TRUE) ||
+      !"circlecnn_load_checkpoint" %in% getNamespaceExports("CspStandSegmentation") ||
+      !exists(".prep_chip", envir = asNamespace("CspStandSegmentation"), inherits = FALSE)) {
+    stop("A compatible CspStandSegmentation StemInventory installation is required. Install JulFrey/CspStandSegmentation at commit 40ac127a2860e23d912808694710266f7d7742ab and restart R if another version is loaded.")
+  }
 }
 
 metric_load_csp <- function(library_variable) {

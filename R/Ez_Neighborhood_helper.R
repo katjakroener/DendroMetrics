@@ -6,7 +6,8 @@
 load_plot_las_clean <- function(read_path, config, i) {
   las_path <- file.path(
     read_path,
-    paste0(config$plot_name[i], config$read_pattern)
+    if (!is.null(config$plot_filename)) config$plot_filename[i] else
+      paste0(config$plot_name[i], config$read_pattern)
   )
 
   if (!file.exists(las_path)) {
@@ -654,7 +655,8 @@ run_structural_neighbor_identification <- function(
   results <- identify_structural_neighbors_parallel(
     read_path = read_path,
     #tree_path = tree_path,
-    las_file = paste0(config$plot_name[i], config$read_pattern),
+    las_file = if (!is.null(config$plot_filename)) config$plot_filename[i] else
+      paste0(config$plot_name[i], config$read_pattern),
     rename_OCI = FALSE,
     tree_data = all_tree_data,
     neighbor_lists = proximity_neighbors,

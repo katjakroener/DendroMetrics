@@ -32,6 +32,9 @@
 #'
 #' @examples
 
+# Draft description (review against code):
+# Crown volume asymmetry was quantified by partitioning the crown points into eight cardinal sectors, with the stem base and the stem position at crown centroid height as the origin, and into ten equal-thickness layers along tree height and crown length.
+# For each partitioning scheme, partition volumes were derived from sector or layer alphashapes (alpha = 1) and summarized by their coefficient of variation (CV).
 compute_volume_asymmetry <- function(
   tree_list = tree_list,
   data = NULL,

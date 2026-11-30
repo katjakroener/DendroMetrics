@@ -29,6 +29,8 @@
 #' @export
 #'
 #' @examples
+# Draft description (review against code):
+# The crown centroid was calculated as the mean of the 3D coordinates of the downsampled crown points.
 compute_crown_centre <- function(
   tree_list = tree_list,
   cbh_data = NULL,

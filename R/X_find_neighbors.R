@@ -863,6 +863,8 @@ process_focal_tree <- function(
 #' @export
 #'
 #' @examples
+# Draft description (review against code):
+# Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours. Candidate pairs were then checked for vertical crown overlap using the manually annotated crown base heights and the tree tops. Pairs were retained only if the vertical overlap exceeded 5 m. The overlapping crown region was subdivided into 0.5-m vertical slices, and slices containing fewer than five points per tree were ignored. For each slice, the horizontal centroids of the two slice point clouds defined a local axis. The outer crown contour of each tree was approximated by a 2D convex hull of the slice points, boundary points were sampled along the hull and their positions were projected onto the local axis. A slice pair was considered to have unobstructed contact when the minimum separation between the projected crown boundaries was smaller than 3 m and no points from other trees occurred within a 2-m corridor around the axis. Trees were classified as structural neighbours if at least ten slice pairs met these criteria.
 identify_structural_neighbors_parallel <- function(
   read_path,
   las_file,
@@ -938,7 +940,7 @@ identify_structural_neighbors_parallel <- function(
           message("Neighbor IDs: ")
           print(neighbor_lists[[as.character(fid)]])
 
-          las_local <- readLAS(paste0(read_path, las_file))
+          las_local <- readLAS(file.path(read_path, las_file))
           message("LAS read complete")
 
           if (rename_OCI) {
@@ -980,11 +982,13 @@ identify_structural_neighbors_parallel <- function(
 
           if (!is.null(result$neighbors_info)) {
             write.csv(result$neighbors_info, outfile, row.names = FALSE)
+          } else {
+            stop("No neighbor result returned for focal tree ", fid)
           }
 
           message("Saved results for focal: ", fid)
 
-          return(NULL)
+          return(list(focal_id = fid, error = NULL))
 
           #return(result)
         },
@@ -993,6 +997,7 @@ identify_structural_neighbors_parallel <- function(
           message("Error message: ", e$message)
           message("Call:")
           print(e$call)
+          list(focal_id = fid, error = conditionMessage(e))
 
           #return(list(
           #  neighbors_info = NULL,
@@ -1007,6 +1012,14 @@ identify_structural_neighbors_parallel <- function(
 
   # Reset plan to sequential
   plan(sequential)
+
+  failures <- Filter(function(x) !is.null(x$error), results_list)
+  if (length(failures)) {
+    stop("Structural-neighbor processing failed for focal tree(s): ",
+         paste(vapply(failures, function(x) paste0(x$focal_id, " (", x$error, ")"),
+                      character(1)), collapse = "; "),
+         ". Partial results were retained; use a fresh working copy.")
+  }
 
   # --------------------------------------------------
   # Combine results safely

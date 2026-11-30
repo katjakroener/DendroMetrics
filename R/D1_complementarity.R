@@ -7,9 +7,7 @@ library(RANN)
 library(alphashape3d)
 library(rgl)
 library(VoxR)
-library(RANN)
 library(dplyr)
-library(gdata)
 library(future.apply)
 
 ## Adapted from Jens van der Zee (2021)
@@ -44,6 +42,8 @@ library(future.apply)
 #' @export
 #'
 #' @examples
+# Draft description (review against code):
+# For each tree pair, crown points above crown base height were voxelized at 5 cm resolution, and a pair-specific bounding box around the potential contact zone was defined from reciprocal nearest-neighbour points between the two voxelized crowns (search distance: 3 m). Tree-specific alphashapes were then computed for the crown points within this bounding box (alpha = 1). Surface triangle centroids and unit normals were extracted from the resulting crown surfaces.
 compute_alphashapes <- function(
   tree1,
   tree2,
@@ -82,15 +82,15 @@ compute_alphashapes <- function(
   #crown1 <- crownSelect(tree1)[[1]]
   #crown2 <- crownSelect(tree2)[[1]]
 
-  voxtree1 <- vox(crown1, voxres)
-  voxtree2 <- vox(crown2, voxres)
+  voxtree1 <- VoxR::vox(crown1, voxres)
+  voxtree2 <- VoxR::vox(crown2, voxres)
 
   ## --- NN search for bounding box ---
-  nn12 <- nn2(voxtree1[, 1:3], voxtree2[, 1:3], k = 1)
+  nn12 <- RANN::nn2(voxtree1[, 1:3], voxtree2[, 1:3], k = 1)
   idx12 <- nn12$nn.idx[nn12$nn.dists < dist_filter]
   nnb <- voxtree1[unique(idx12), , drop = FALSE]
 
-  nn21 <- nn2(voxtree2[, 1:3], voxtree1[, 1:3], k = 1)
+  nn21 <- RANN::nn2(voxtree2[, 1:3], voxtree1[, 1:3], k = 1)
   idx21 <- nn21$nn.idx[nn21$nn.dists < dist_filter]
   nnbrev <- voxtree2[unique(idx21), , drop = FALSE]
 
@@ -204,8 +204,8 @@ compute_alphashapes <- function(
     return(NULL)
   }
 
-  concHull1 <- ashape3d(pts1, alpha, pert = TRUE, eps = 1e-6)
-  concHull2 <- ashape3d(pts2, alpha, pert = TRUE, eps = 1e-6)
+  concHull1 <- alphashape3d::ashape3d(pts1, alpha, pert = TRUE, eps = 1e-6)
+  concHull2 <- alphashape3d::ashape3d(pts2, alpha, pert = TRUE, eps = 1e-6)
 
   #emptyvol <- (boxvol -
   #               (volume_ashape3d(concHull1) +
@@ -213,11 +213,11 @@ compute_alphashapes <- function(
 
   #Optional, plot the alpha shapes and crown points
   if (plot) {
-    open3d()
+    rgl::open3d()
     plot(concHull1, meshColor = "faces")
     plot(concHull2, clear = FALSE, meshColor = "faces", col = rgb(0, 0, 1, 0.4))
-    points3d(crown1, col = "orange", size = 3)
-    points3d(crown2, col = "cadetblue1", size = 3)
+    rgl::points3d(crown1, col = "orange", size = 3)
+    rgl::points3d(crown2, col = "cadetblue1", size = 3)
   }
 
   # Return the alpha shapes for both trees
@@ -240,14 +240,17 @@ compute_alphashapes <- function(
 #' @export
 #'
 #' @examples
+# Draft description (review against code):
+# Crown complementarity was quantified for automatically identified structural neighbouring tree pairs with sufficient crown contact following van der Zee et al. (2021). This analysis was only conducted where the neighbours of sample trees were manually segmented and tree neighbouring pairs with structural crown contact. Facing triangles of the crown alphashapes (alpha = 1) were identified by reciprocal nearest-neighbour matching. Complementarity was expressed as the cosine similarity of unit surface normals of paired facing triangles averaged for each tree pair, ranging from minus one for fully opposed normals to one for perfectly aligned normals. Similarity values below zero therefore reflect overlapping crowns and values above zero non-overlapping crowns with shape similarity increasing towards one. Additionally, we recorded the average distance between paired facing triangles.
+# Facing triangles were identified by reciprocal nearest-neighbour matching of triangle centroids, and complementarity was calculated as the cosine similarity of paired unit normals, ranging from −1 to 1. For each tree pair, complementarity was summarized by the mean similarity; the mean inter-triangle distance was also recorded.
 shape_complementarity <- function(conchulls, plot = FALSE) {
   #concave hulls of the contact zones of the two tree crowns
   conc1 <- conchulls[[1]]
   conc2 <- conchulls[[2]]
 
   # --- Surface normals ---
-  norms1 <- surfaceNormals(conc1)
-  norms2 <- surfaceNormals(conc2)
+  norms1 <- alphashape3d::surfaceNormals(conc1)
+  norms2 <- alphashape3d::surfaceNormals(conc2)
 
   # Check if normals are available and not empty
   if (
@@ -272,8 +275,8 @@ shape_complementarity <- function(conchulls, plot = FALSE) {
   normals2 <- norms2$normals
 
   # --- FIRST NN SEARCH ---
-  nn_cents1 <- nn2(centers1, centers2, k = 1)
-  nn_cents2 <- nn2(centers2, centers1, k = 1)
+  nn_cents1 <- RANN::nn2(centers1, centers2, k = 1)
+  nn_cents2 <- RANN::nn2(centers2, centers1, k = 1)
 
   idx1 <- unique(nn_cents1$nn.idx)
   idx2 <- unique(nn_cents2$nn.idx)
@@ -286,8 +289,8 @@ shape_complementarity <- function(conchulls, plot = FALSE) {
   normals2_sel <- normals2[idx2, , drop = FALSE]
 
   # --- SECOND NN SEARCH ---
-  nnb1_norm <- nn2(centers2, nnb1, k = 1)
-  nnb2_norm <- nn2(centers1, nnb2, k = 1)
+  nnb1_norm <- RANN::nn2(centers2, nnb1, k = 1)
+  nnb2_norm <- RANN::nn2(centers1, nnb2, k = 1)
 
   centpairs1 <- centers2[nnb1_norm$nn.idx, , drop = FALSE]
   centpairs2 <- centers1[nnb2_norm$nn.idx, , drop = FALSE]
@@ -343,14 +346,14 @@ shape_complementarity <- function(conchulls, plot = FALSE) {
     vec1_end <- nnb1 + normals1_u * scale_factor
     vec2_end <- nnb2 + normals2_u * scale_factor
 
-    vecmat1 <- interleave(nnb1, vec1_end)
-    vecmat2 <- interleave(nnb2, vec2_end)
+    vecmat1 <- gdata::interleave(nnb1, vec1_end)
+    vecmat2 <- gdata::interleave(nnb2, vec2_end)
 
-    open3d()
+    rgl::open3d()
     plot(conc1)
-    segments3d(vecmat1, col = "green", size = 3)
+    rgl::segments3d(vecmat1, col = "green", size = 3)
     plot(conc2, clear = FALSE, col = rgb(0, 0, 1, 0.4))
-    segments3d(vecmat2, col = "purple", size = 3)
+    rgl::segments3d(vecmat2, col = "purple", size = 3)
 
     ## tree2 -> tree1
 
@@ -358,14 +361,14 @@ shape_complementarity <- function(conchulls, plot = FALSE) {
     addit_2 <- centpairs2 + normpairs2
 
     # use interleave to
-    vecmat_1 <- interleave(centpairs1, addit_1)
-    vecmat_2 <- interleave(centpairs2, addit_2)
+    vecmat_1 <- gdata::interleave(centpairs1, addit_1)
+    vecmat_2 <- gdata::interleave(centpairs2, addit_2)
 
-    open3d()
+    rgl::open3d()
     plot(conc1)
-    segments3d(vecmat_1, col = "green", size = 5)
+    rgl::segments3d(vecmat_1, col = "green", size = 5)
     plot(conc2, clear = FALSE, col = rgb(0, 0, 1, 0.5))
-    segments3d(vecmat_2, col = "purple", size = 5)
+    rgl::segments3d(vecmat_2, col = "purple", size = 5)
   }
 
   # --- Return results ---
@@ -540,7 +543,7 @@ crown_complementarity_parallel <- function(
     plan(sequential)
   }
 
-  results_list <- future_lapply(
+  results_list <- future.apply::future_lapply(
     seq_len(nrow(tree_pairs)),
     function(i) {
       tryCatch(

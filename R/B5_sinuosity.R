@@ -30,6 +30,8 @@
 #' @export
 #'
 #' @examples
+# Draft description (review against code):
+# Crown sinuosity was computed following Martin-Ducup et al. (2016). First, a symmetry axis is defined as the line connecting the crown base centre and the crown centroid. From the symmetry axis, the zenith angle was extracted to describe the crown lean magnitude. The crown was then divided into 10-cm slices along the axis. Crown sinuosity was computed as the cumulative distance of the convex hull centres of all slices to the symmetry axis, normalized by crown length. Since crown sinuosity scaled linearly with the crown lateral extent (Spearman’s ρ = 0.81)  we scaled it by the maximum crown radius to remove this size effect.
 compute_sinuosity <- function(
   tree_list = NULL,
   tree_data = NULL,

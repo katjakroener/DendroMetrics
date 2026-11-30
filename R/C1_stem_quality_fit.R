@@ -251,42 +251,6 @@ fit_dbh_single_tree <- function(
 # .stemq_cache <- new.env(parent = emptyenv())
 # .stemq_cache$ctx <- NULL
 
-download_circle_checkpoint <- function(
-  branch = "StemInventory",
-  repo = "JulFrey/CspStandSegmentation"
-) {
-  url <- sprintf(
-    "https://raw.githubusercontent.com/%s/%s/R/CNN_MobileNetV3Large_v1.pt",
-    repo,
-    branch
-  )
-  dest <- file.path(tempdir(), "CNN_MobileNetV3Large_v1.pt")
-
-  if (!file.exists(dest)) {
-    utils::download.file(url, destfile = dest, mode = "wb", quiet = TRUE)
-  }
-
-  dest
-}
-
-make_circle_ctx <- function() {
-  ckpt_path <- download_circle_checkpoint()
-
-  device <- torch::torch_device(
-    if (torch::cuda_is_available()) "cuda" else "cpu"
-  )
-
-  obj <- CspStandSegmentation::circlecnn_load_checkpoint(
-    ckpt_path,
-    device = device,
-    use_pretrained = FALSE
-  )
-
-  obj$model$eval()
-  list(model = obj$model, device = obj$device)
-}
-
-
 # get_circle_ctx <- function(ckpt_path = NULL) {
 #   print(ckpt_path)
 
@@ -527,21 +491,21 @@ make_circle_ctx <- function() {
 #seed = seed
 #p_min = p_min
 
+# Draft description (review against code):
+# Stem-related metrics were derived from circles fitted to stem cross-sections in 0.3 m height slices using the StemInventory-branch of the CspStandSegmentation  (Larysch et al., 2025).
+# The stem section extended from the stem base to the manually annotated stem height in broadleaved trees and to the manually annotated crown base height in conifers.
+# We used a CNN trained to fit stem circles to height slices of tree point clouds to fit stem circles to 0.3 m thick slices along the stem section  (StemInventory-branch in the CspStandSegmetnation R-package, Larysch et al., 2022).
+# JF: maybe we describe this: "with a custom AI based circle fitting model"
 compute_all_stem_circles <- function(
   tree_list,
   tree_data,
-  ckpt_path,
+  ckpt_path = metric_checkpoint(),
   cbh_notes = NULL,
   slice_thickness_m = 0.3,
   plot_results = FALSE,
   seed = NULL,
   p_min = 0.6
 ) {
-  
-  mark <- function(...) {
-    cat(..., "\n")
-    flush.console()
-  }
   
   circle_list <- list()
 
@@ -551,14 +515,7 @@ compute_all_stem_circles <- function(
 
     message("Processing ", tree_name)
 
-    saveRDS(
-      list(tree = tree, seed = seed, tree_name = tree_name),
-      "dbh_crash_input.rds"
-    )
-    
-    mark(tree_name, ": BEFORE DBH")
     dbh_pars <- fit_dbh_single_tree(tree, seed = seed)
-    mark(tree_name, ": AFTER DBH")
 
     #set dbh_pars$Z to 1.3
     dbh_pars$Z <- 1.3
@@ -617,8 +574,6 @@ compute_all_stem_circles <- function(
 
     #fit circles along trunk slices
     #stem_result <- CspStandSegmentation:::.process_trunk_slices(
-    mark(tree_name, ": BEFORE trunk slices")
-    
     stem_result <- process_trunk_slices_KK(
       tree_pts = tree@data,
       x0 = dbh_pars$X,
@@ -627,19 +582,15 @@ compute_all_stem_circles <- function(
       dbh0 = dbh_pars$DBH,
       slice_thickness_m = slice_thickness_m,
       z_max_rel = upper_limit,
-      p_min = p_min
+      p_min = p_min,
+      ckpt_path = ckpt_path
     )
     
-    mark(tree_name, ": AFTER trunk slices")
-
     #store result in list with tree name as key
     circle_list[[tree_name]] <- stem_result
 
-    #if plot_results is TRUE or its the first tree, plot the circles
-    if (plot_results || i == 1) {
-      mark(tree_name, ": BEFORE plotting")
+    if (plot_results) {
       plot_tree_with_circles(tree, stem_result)
-      mark(tree_name, ": AFTER plotting")
     }
   }
 
@@ -658,31 +609,31 @@ compute_all_stem_circles <- function(
 #p_min = p_min
 
 predict_circle_cpu <- local({
-  ckpt <- metric_checkpoint()
-  stopifnot(file.exists(ckpt))
-  
-  cpu <- torch::torch_device("cpu")
-  
-  loaded <- CspStandSegmentation::circlecnn_load_checkpoint(
-    ckpt,
-    device = cpu,
-    use_pretrained = FALSE
-  )
-  
-  model <- loaded$model
-  model$eval()
-  
-  prep_chip <- getFromNamespace(
-    ".prep_chip", "CspStandSegmentation"
-  )
+  model <- NULL
+  loaded_path <- NULL
+  cpu <- NULL
+  prep_chip <- NULL
   
   function(
     pts, center_xy,
     window_size_m = 2,
     chip_n = 200L,
     slice_thickness_m = 0.6,
-    min_points = 50L
+    min_points = 50L,
+    ckpt_path = metric_checkpoint()
   ) {
+    ckpt_path <- normalizePath(ckpt_path, winslash = "/", mustWork = TRUE)
+    if (is.null(model) || !identical(loaded_path, ckpt_path)) {
+      metric_check_stem_csp()
+      cpu <<- torch::torch_device("cpu")
+      loaded <- CspStandSegmentation::circlecnn_load_checkpoint(
+        ckpt_path, device = cpu, use_pretrained = FALSE
+      )
+      loaded$model$eval()
+      model <<- loaded$model
+      prep_chip <<- getFromNamespace(".prep_chip", "CspStandSegmentation")
+      loaded_path <<- ckpt_path
+    }
     prep <- prep_chip(
       pts, center_xy, window_size_m, chip_n,
       slice_thickness_m, min_points
@@ -725,13 +676,9 @@ process_trunk_slices_KK <- function(
   dbh0,
   slice_thickness_m = 0.6,
   z_max_rel = 10,
-  p_min = 0.6
+  p_min = 0.6,
+  ckpt_path = metric_checkpoint()
 ) {
-  
-  mark <- function(...) {
-    cat(..., "\n")
-    flush.console()
-  }
   
   #predict_circle <- getFromNamespace(
   #  ".predict_circle",
@@ -747,16 +694,12 @@ process_trunk_slices_KK <- function(
       Z >= zi - slice_thickness_m / 2 & Z < zi + slice_thickness_m / 2
     ]
     
-    cat("BEFORE prediction: slice", i,
-        "z =", zi, "points =", nrow(pts_i), "\n")
-    flush.console()
     pred <- predict_circle_cpu(
       pts_i,
       anchor[1:2],
-      slice_thickness_m = slice_thickness_m
+      slice_thickness_m = slice_thickness_m,
+      ckpt_path = ckpt_path
     )
-    cat("AFTER prediction: slice", i, "\n")
-    flush.console()
     
     #quality check: is.finite -> check for NA, p_stem >= p_min -> check for low confidence, r > 0 -> check for negative radius
     ok <- is.finite(pred$p_stem) &&
@@ -817,8 +760,8 @@ process_trunk_slices_KK <- function(
 plot_tree_with_circles <- function(tree_las, slices_df) {
   pts <- data.table::as.data.table(tree_las@data)
 
-  open3d()
-  plot3d(pts$X, pts$Y, pts$Z, col = "darkgreen", size = 2)
+  rgl::open3d()
+  rgl::plot3d(pts$X, pts$Y, pts$Z, col = "darkgreen", size = 2)
 
   valid <- slices_df[!is.na(radius)]
 
@@ -829,7 +772,7 @@ plot_tree_with_circles <- function(tree_las, slices_df) {
     y <- valid$center_y[i] + valid$radius[i] * sin(theta)
     z <- rep(valid$slice_z[i], length(theta))
 
-    lines3d(x, y, z, col = "red", lwd = 3)
+    rgl::lines3d(x, y, z, col = "red", lwd = 3)
   }
 }
 
@@ -866,11 +809,11 @@ fi_spline_predict_KK <- function(
 
   for (s in 2:nrow(t_seq)) {
     if (
-      fi_na2true(
+      CspStandSegmentation::fi_na2true(
         t_seq$r[s] >
           suppressWarnings(min(t_seq$r[1:(s - 1)], na.rm = TRUE) * 1.3)
       ) |
-        fi_na2true(t_seq$r[s] < 0.04) |
+        CspStandSegmentation::fi_na2true(t_seq$r[s] < 0.04) |
         all(is.na(t_seq$r[1:s]))
     ) {
       t_seq[s, c("X", "Y", "r")] <- NA
@@ -1074,7 +1017,7 @@ fi_fit_circle_KK <- function(slice, use_stem_segmentation = FALSE) {
     ]
   }
 
-  ransac_circle_fit(
+  CspStandSegmentation::ransac_circle_fit(
     planes[, .(X, Y)],
     n_iterations = 500
   )$circle

@@ -5,12 +5,10 @@
 #load functions
 source("R/metric_paths.R")
 #source("C:/Users/Kroener/Documents/CspStandSegmentation/R/forest_inventory.R")
-source("R/C1_Stem_quality_fit.R")
-source("R/C2_Stem_metrics.R")
+source("R/C1_stem_quality_fit.R")
+source("R/C2_stem_metrics.R")
 source("R/C3_crown_displacement.R")
 #ckpt_path <- "C:/Users/Kroener/Documents/CspStandSegmentation/R/CNN_MobileNetV3Large_v1.pt"
-source(metric_csp_source("cnn_definition.R"))
-source(metric_csp_source("forest_inventory.R"))
 
 #tree_data = crown_metrics_results
 #ckpt_path = .stemq_cache$ctx$model
@@ -30,10 +28,10 @@ source(metric_csp_source("forest_inventory.R"))
 #'
 #' @param tree_list A list of individual tree point clouds (lidR::LAS objects).
 #' @param tree_data A data frame containing tree-level information (e.g., TreeID, CBH).
-#' @param ckpt_path Path to the checkpoint file for the stem quality CNN model.
+#' @param ckpt_path CNN checkpoint path; defaults to the verified download cache.
 #' @param cbh_notes Optional notes made during manual cbh annotation regarding
 #' the height of stem bifurcation in case one occurs below cbh.
-#' @param save_path Directory where intermediate and final results will be saved.
+#' @param save_path_intermediate Directory for intermediate and final results.
 #' @param plot_name Name of the plot, used for naming output files.
 #' @param verbose_general Logical, whether to print general progress messages.
 #' @param verbose_functions Logical, whether to print messages from individual functions.
@@ -46,7 +44,7 @@ source(metric_csp_source("forest_inventory.R"))
 stem_metrics_master <- function(
   tree_list,
   tree_data,
-  ckpt_path,
+  ckpt_path = metric_checkpoint(),
   cbh_notes = NULL,
   #save_path,
   save_path_intermediate,
@@ -64,7 +62,7 @@ stem_metrics_master <- function(
     torch::torch_manual_seed(seed)
   }
 
-  dir.create(save_path, showWarnings = FALSE, recursive = TRUE)
+  dir.create(save_path_intermediate, showWarnings = FALSE, recursive = TRUE)
 
   # -----------------------------------
   # Initialize pipeline state
