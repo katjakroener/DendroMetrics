@@ -43,6 +43,7 @@ library(future.apply)
 #'
 #' @examples
 # Draft description (review against code):
+# Crown complementarity was quantified for structural neighbour pairs following van der Zee et al. (2021).
 # For each tree pair, crown points above crown base height were voxelized at 5 cm resolution, and a pair-specific bounding box around the potential contact zone was defined from reciprocal nearest-neighbour points between the two voxelized crowns (search distance: 3 m). Tree-specific alphashapes were then computed for the crown points within this bounding box (alpha = 1). Surface triangle centroids and unit normals were extracted from the resulting crown surfaces.
 compute_alphashapes <- function(
   tree1,
@@ -68,8 +69,8 @@ compute_alphashapes <- function(
     lidR::filter_poi(Z > cbh[2])
 
   #as dataframes
-  crown1 = as.data.frame(crown1@data[, c("X", "Y", "Z")])
-  crown2 = as.data.frame(crown2@data[, c("X", "Y", "Z")])
+  crown1 <- as.data.frame(crown1@data[, c("X", "Y", "Z")])
+  crown2 <- as.data.frame(crown2@data[, c("X", "Y", "Z")])
 
   #if normalize, normalize to minimum coords of both
   if (normalize) {
@@ -430,16 +431,16 @@ crown_complementarity_multiple <- function(
     neighbor_tree <- lidR::readLAS(file_neighbor)
 
     #get cbh values from tree data
-    cbh_focal = tree_data$cbh[tree_data$TreeID == focal_id]
-    cbh_neighbor = tree_data$cbh[tree_data$TreeID == neighbor_id]
+    cbh_focal <- tree_data$cbh[tree_data$TreeID == focal_id]
+    cbh_neighbor <- tree_data$cbh[tree_data$TreeID == neighbor_id]
 
     #if redo_normalize = TRUE, redo coordinate normalization
     if (redo_normalize) {
-      coord_offsets_focal = tree_data[
+      coord_offsets_focal <- tree_data[
         tree_data$TreeID == focal_id,
         c("offset_x", "offset_y", "offset_z")
       ]
-      coord_offsets_neighbor = tree_data[
+      coord_offsets_neighbor <- tree_data[
         tree_data$TreeID == neighbor_id,
         c("offset_x", "offset_y", "offset_z")
       ]

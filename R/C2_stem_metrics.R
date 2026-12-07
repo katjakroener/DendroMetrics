@@ -17,7 +17,13 @@
 #' @export
 #' @examples
 # Draft description (review against code):
-# To derive stem lean metrics, the cleaned circle fits were used to define a stem axis. Specifically, the X and Y coordinates of the lowest and highest three circle centres were averaged to obtain robust stem base and top positions, respectively, while the corresponding Z coordinates were taken as the lowest (zero) and highest circle heights. The vector connecting the base and top defined the stem axis. Stem lean magnitude was quantified as the zenith angle of this vector relative to the vertical, and stem lean direction as its azimuth (0–360°, clockwise from north).
+# To derive stem lean metrics, the cleaned circle fits were used to define a stem axis.
+# Specifically, the X and Y coordinates of the lowest and highest three circle centres
+# were averaged to obtain robust stem base and top positions, respectively, while the
+# corresponding Z coordinates were taken as the lowest (zero) and highest circle heights.
+# The vector connecting the base and top defined the stem axis. Stem lean magnitude was
+# quantified as the zenith angle of this vector relative to the vertical, and stem lean
+# direction as its azimuth (0–360°, clockwise from north).
 fit_stem_axis <- function(circle_df, z0_original = 0, n_avg = 3) {
   circle_df <- circle_df[order(circle_df$slice_z), ]
 

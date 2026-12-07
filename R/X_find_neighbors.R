@@ -180,6 +180,9 @@ sample_hull_edge_sf <- function(hull_sf, n_points = 150) {
 #' @export
 #'
 #' @examples
+#'
+#' manuscript methods draft
+#' Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours.
 identify_proximity_neighbors <- function(
   las,
   voxel_points = NULL,
@@ -358,6 +361,10 @@ identify_proximity_neighbors <- function(
 #' @export
 #'
 #' @examples
+#'
+#' manuscript methods draft
+#' Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours. Candidate pairs were then checked for vertical crown overlap using the manually annotated crown base heights and the tree tops. Pairs were retained only if the vertical overlap exceeded 5 m. The overlapping crown region was subdivided into 0.5-m vertical slices, and slices containing fewer than five points per tree were ignored. For each slice, the horizontal centroids of the two slice point clouds defined a local axis. The outer crown contour of each tree was approximated by a 2D convex hull of the slice points, boundary points were sampled along the hull and their positions were projected onto the local axis. A slice pair was considered to have unobstructed contact when the minimum separation between the projected crown boundaries was smaller than 3 m and no points from other trees occurred within a 2-m corridor around the axis. Trees were classified as structural neighbours if at least ten slice pairs met these criteria.
+#'
 process_focal_tree <- function(
   focal_id,
   las,
@@ -1018,10 +1025,18 @@ identify_structural_neighbors_parallel <- function(
 
   failures <- Filter(function(x) !is.null(x$error), results_list)
   if (length(failures)) {
-    stop("Structural-neighbor processing failed for focal tree(s): ",
-         paste(vapply(failures, function(x) paste0(x$focal_id, " (", x$error, ")"),
-                      character(1)), collapse = "; "),
-         ". Partial results were retained; use a fresh working copy.")
+    stop(
+      "Structural-neighbor processing failed for focal tree(s): ",
+      paste(
+        vapply(
+          failures,
+          function(x) paste0(x$focal_id, " (", x$error, ")"),
+          character(1)
+        ),
+        collapse = "; "
+      ),
+      ". Partial results were retained; use a fresh working copy."
+    )
   }
 
   # --------------------------------------------------

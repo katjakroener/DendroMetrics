@@ -1,6 +1,10 @@
 library(CspStandSegmentation)
 library(data.table)
 library(rgl)
+
+#manuscript methods draft
+#To compute the stem-related metrics, first the stem needed to be defined. The section of the stem was defined from the stem base to the manually annotated stem height for broadleaved trees and the manually annotated crown base height for conifers. We used a custom function to fit stem circles to height slices of tree point clouds to fit stem circles to 0.3 m thick slices along the stem section  (StemInventory-branch in the CspStandSegmetnation R-package, Larysch et al. (2025). The circle fits were filtered to remove implausible estimates near the stem base using two criteria. First, radii in the lowest 10% of stem slices were compared with a reference section between 10% and 30% of stem height and removed if they were smaller than the lower outlier threshold defined by the reference distribution (Q1 − 1.5 × IQR) and below 75% of the maximum radius in the basal 10% of slices. Second, abrupt lateral shifts between consecutive circle centres were detected from centre-to-centre distances and removed if they exceeded a threshold of median distance plus three times the median absolute deviation. This lateral-shift filter was applied only to the lowest three circles. Circles flagged by either criterion were excluded from further analyses.
+
 ##### initial dbh fit #####
 
 # na2true <- function(x) {
@@ -506,7 +510,6 @@ compute_all_stem_circles <- function(
   seed = NULL,
   p_min = 0.6
 ) {
-  
   circle_list <- list()
 
   for (i in seq_along(tree_list)) {
@@ -585,7 +588,7 @@ compute_all_stem_circles <- function(
       p_min = p_min,
       ckpt_path = ckpt_path
     )
-    
+
     #store result in list with tree name as key
     circle_list[[tree_name]] <- stem_result
 
@@ -613,9 +616,10 @@ predict_circle_cpu <- local({
   loaded_path <- NULL
   cpu <- NULL
   prep_chip <- NULL
-  
+
   function(
-    pts, center_xy,
+    pts,
+    center_xy,
     window_size_m = 2,
     chip_n = 200L,
     slice_thickness_m = 0.6,
@@ -627,7 +631,9 @@ predict_circle_cpu <- local({
       metric_check_stem_csp()
       cpu <<- torch::torch_device("cpu")
       loaded <- CspStandSegmentation::circlecnn_load_checkpoint(
-        ckpt_path, device = cpu, use_pretrained = FALSE
+        ckpt_path,
+        device = cpu,
+        use_pretrained = FALSE
       )
       loaded$model$eval()
       model <<- loaded$model
@@ -635,29 +641,35 @@ predict_circle_cpu <- local({
       loaded_path <<- ckpt_path
     }
     prep <- prep_chip(
-      pts, center_xy, window_size_m, chip_n,
-      slice_thickness_m, min_points
+      pts,
+      center_xy,
+      window_size_m,
+      chip_n,
+      slice_thickness_m,
+      min_points
     )
-    
+
     if (is.null(prep)) {
       return(list(
-        cx = NA_real_, cy = NA_real_,
-        r = NA_real_, p_stem = NA_real_
+        cx = NA_real_,
+        cy = NA_real_,
+        r = NA_real_,
+        p_stem = NA_real_
       ))
     }
-    
+
     x <- torch::torch_tensor(
       array(prep$chip, dim = c(1L, dim(prep$chip))),
       dtype = torch::torch_float()
     )$to(device = cpu)
-    
+
     out <- torch::with_no_grad(model(x))
-    
+
     p <- as.numeric(
       torch::as_array(torch::torch_sigmoid(out$logit_stem)$cpu())
     )[1]
     reg <- as.numeric(torch::as_array(out$reg$cpu()))
-    
+
     list(
       cx = center_xy[1] + reg[1] * prep$half,
       cy = center_xy[2] + reg[2] * prep$half,
@@ -679,12 +691,11 @@ process_trunk_slices_KK <- function(
   p_min = 0.6,
   ckpt_path = metric_checkpoint()
 ) {
-  
   #predict_circle <- getFromNamespace(
   #  ".predict_circle",
   #  "CspStandSegmentation"
   #)
-  
+
   z_seq <- seq(z0, z0 + z_max_rel, by = slice_thickness_m)
   anchor <- c(x0, y0, dbh0 / 2)
   out <- vector("list", length(z_seq))
@@ -693,14 +704,14 @@ process_trunk_slices_KK <- function(
     pts_i <- tree_pts[
       Z >= zi - slice_thickness_m / 2 & Z < zi + slice_thickness_m / 2
     ]
-    
+
     pred <- predict_circle_cpu(
       pts_i,
       anchor[1:2],
       slice_thickness_m = slice_thickness_m,
       ckpt_path = ckpt_path
     )
-    
+
     #quality check: is.finite -> check for NA, p_stem >= p_min -> check for low confidence, r > 0 -> check for negative radius
     ok <- is.finite(pred$p_stem) &&
       pred$p_stem >= p_min &&
