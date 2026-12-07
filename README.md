@@ -7,6 +7,9 @@ drivers (such as competition and terrain) from LAS/LAZ point clouds.
 Manuscript-derived comments are draft descriptions to be reviewed against the
 code, not evidence of scientific equivalence.
 
+The Metrics and neighborhood methods — working draft (METHODS_DRAFT.md),
+gives descriptions for metric computation and neighbour identification alongside implementation notes.
+
 ## Current SB_1 check
 
 The prepared local SB_1 example was run for sample trees 11 and 16. The metrics
