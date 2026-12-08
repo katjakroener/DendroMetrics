@@ -1,19 +1,16 @@
-# TODO — check when resuming work (see Scripts/WORKFLOW.md for details):
-# - Run sections deliberately on a separate working copy; existing outputs and
-#   structural-neighbor directories can stop a rerun and partial files remain.
-# - SB_1 currently uses sample IDs 11 and 16. Tree 22 remains absent from the
-#   corrected inventory; reconcile its inventory entry before including it again.
-# - On fresh SB_1 data, verify 3D competition, structural neighbors,
-#   complementarity and terrain; check proximity-list coverage and worker errors.
-# - Resolve the R shutdown crash and verify a clean process exit and model runtime.
-# - Review manuscript descriptions against code, especially maximum crown radius,
-#   stem-cleaning IQR multiplier (0.7 vs 1.5), and JF's circle-fitting wording.
-# - Confirm the shared example has the needed SB_1 point clouds and prepared
-#   inputs, and review annotations and plot choice before running.
-## WORK IN PROGRESS: run selected sections from the DendroMetrics repository root.
-## This is not a validated one-click pipeline; see README.md and Scripts/WORKFLOW.md.
+# Run from the DendroMetrics repository root, section by section.
+# The supplied examples are prepared; preparation steps are shown below for
+# other data. Work on a copy so the original example files remain unchanged.
 
 # Information and Setup ------------------------------------------------------
+
+## Open the DendroMetrics project in Positron and start a fresh R session.
+## Install Rtools first on Windows. Installation also requires internet access.
+## From the repository root, run these lines before the example:
+source("Scripts/setup_example.R")
+setup_example()
+## If setup asks you to restart R after installing Torch, restart and run both
+## lines again. Run them in later fresh sessions too, to select the library.
 
 ## Data needed and format requirements
 # Draft description (review against code): The primary crown base height was defined as the lowest point of the primary live crown and used to extract crown points as points above this height for the computation of all further crown-related space exploration metrics. Similarly, the secondary crown base height was defined as the lowest point of the secondary live crown. For trees with a secondary crown of relevant size, the secondary crown base height was used to extract crown points. Stem height was defined for broadleaved trees as the height of the first stem bifurcation, or, alternatively, as the height at which the diameter of the primary branches reached approximately one third of the stem diameter or the stem diameter fell below approximately 7 cm. For conifers, the latter criterion was generally applicable, but stem height was not used in subsequent analyses because within-crown point cloud quality was insufficient in most cases. The height of the lowest dead branch was additionally recorded to delineate the dead-branch zone in conifers.
@@ -27,17 +24,14 @@
 # 4. Metadata or indications of dataset format and desired analysis depth.
 
 ## Workflow steps
-# 1. Copy input_dir to a new, empty work_dir; never overwrite the inputs.
-# 2. A Dataset Preparation: automated normalization and downsampling of
-#    individual trees and forest inventory, plus manual inventory correction
-#    (optional) and annotatation of crown base heights.
-# 3. B Compute individual-tree metrics and drivers.
+# 1. Copy the example data to a new working directory.
+# 2. A Dataset Preparation: automated normalization and downsampling, and
+#    manual inventory correction (optional) and crown-base annotation.
+# 3. B Compute individual-tree metrics and, for plot data, drivers.
 
 ## Set up paths and plot selections
-## Manually copy Example/Data to this new directory before running. Do not use
-## Example/Data itself: preparation writes files into the selected directory.
-#DATA_DIR <- "example-output/data"
-DATA_DIR <- "example-output/data"
+## Choose a new path for each run; the script will copy the inputs there.
+DATA_DIR <- "Example/Data_copy"
 
 example <- list(
   input_dir = "Example/Data", # untouched example inputs
@@ -45,63 +39,67 @@ example <- list(
   seed = 20261124
 )
 
-## Add one list entry per plot. SB_1 requires its own copied plot cloud,
-## SampleIDs.csv with species, and optionally TreeID_exclude.csv.
+## Add one list entry per plot. SB_1 has a plot cloud and SB_2 has individual trees.
 plots <- list(
   list(dataset = "SB", plot = "SB_2", plot_filename = NULL),
   list(dataset = "SB", plot = "SB_1", plot_filename = "SB_1_plot.laz")
 )
 
-#Set up paths
-if (!dir.exists(example$work_dir)) {
-  stop(
-    "Copy ",
-    example$input_dir,
-    " to a new working directory at ",
-    example$work_dir,
-    " first."
-  )
+## Avoid opening graphics windows when running without a display.
+if (!nzchar(Sys.getenv("RGL_USE_NULL", unset = ""))) {
+  Sys.setenv(RGL_USE_NULL = "TRUE")
 }
-work_path <- normalizePath(example$work_dir, winslash = "/")
-input_path <- normalizePath(example$input_dir, winslash = "/")
-if (
-  work_path == input_path ||
-    startsWith(paste0(work_path, "/"), paste0(input_path, "/"))
-) {
-  stop("The working directory must not be the example input directory.")
-}
-
-## Source preparation functions (does not itself process data)
-
+## Select the compatible stem package library if it is installed separately:
+# Sys.setenv(TREE_SPACE_CSP_STEM_LIBRARY = "path/to/stem/R/library")
+library(lidR)
+library(data.table)
+library(sf)
 library(dplyr)
 source("Scripts/A_Data_Preparation.R")
 source("Scripts/B_Metrics_Computation.R")
+
+## Copy the data once. For another run, choose a different working directory.
+if (file.exists(example$work_dir) || dir.exists(example$work_dir)) {
+  stop("Choose a new working directory: ", example$work_dir)
+}
+dir.create(example$work_dir, recursive = TRUE)
+if (
+  !all(file.copy(
+    list.files(example$input_dir, full.names = TRUE),
+    example$work_dir,
+    recursive = TRUE
+  ))
+) {
+  stop("Copy failed; partial files remain in ", example$work_dir)
+}
 
 # A: Data Preparation --------------------------------------------------------
 
 set.seed(example$seed)
 
 ## A: Automate part 1: normalization and inventory ---------------------------
-## Run this section explicitly after choosing the plots; do not source this
-## whole file as a pipeline. Preparation may leave partial results.
-
-for (plot in plots) {
-  preparation_automate_part(
-    data_root = example$work_dir,
-    dataset_name = plot$dataset,
-    plot_name = plot$plot,
-    plot_filename = plot$plot_filename,
-    overwrite = FALSE
-  )
-}
+## Skip this section for the distributed examples: they are already prepared.
+## For new, unprepared data, supply the required files in a separate working
+## copy, select the plots above, then uncomment and run this section.
+# for (plot in plots) {
+#   preparation_automate_part(
+#     data_root = example$work_dir,
+#     dataset_name = plot$dataset,
+#     plot_name = plot$plot,
+#     plot_filename = plot$plot_filename,
+#     overwrite = FALSE
+#   )
+# }
 
 ## A2: Manual part: review inventory and annotate crown base heights ---------
 ## These are examples, not automatic decisions. Uncomment and run one section
 ## at a time for the selected plot, checking the outputs between sections.
 ## They use the working directory above and do not overwrite by default.
 
-# Select plots[[2]] for SB_1 and run the plot-specific sections below.
-# SB_2 dataset_type is "Sample_only", so no inventory is available for SB_2.
+# Skip these manual steps for the already-prepared examples. For new plots,
+# select the relevant plot (plots[[1]] for SB_2, plots[[2]] for SB_1) and run
+# sections in order, reviewing each output.
+# Sample-only datasets have no plot inventory or proximity-neighbor step.
 manual_plot <- plots[[1]]
 
 # Inventory correction (plot datasets only; skip for sample-only SB_2).
@@ -115,23 +113,22 @@ manual_plot <- plots[[1]]
 # manual_inventory_correction() again to view updated plots.
 # edits <- data.frame(TreeID = "1056", column = "DBH", value = 0.21)
 # inventory <- manual_inventory_correction(
-  # data_root = example$work_dir,
-  # dataset = manual_plot$dataset,
-  # plot = manual_plot$plot,
-  #edits = edits,
-  # remove_ids = character(),
-  # min_height = NULL,
-  # use_gam = TRUE,
-  # gam_settings = list(
-  #   quantile_l = 0.02,
-  #   quantile_u = 0.9,
-  #   min_dbh = 0.1,
-  #   correct_na = TRUE,
-  #   correct_na_height = 20
-  # ),
-  # make_plots = TRUE
+# data_root = example$work_dir,
+# dataset = manual_plot$dataset,
+# plot = manual_plot$plot,
+#edits = edits,
+# remove_ids = character(),
+# min_height = NULL,
+# use_gam = TRUE,
+# gam_settings = list(
+#   quantile_l = 0.02,
+#   quantile_u = 0.9,
+#   min_dbh = 0.1,
+#   correct_na = TRUE,
+#   correct_na_height = 20
+# ),
+# make_plots = TRUE
 # )
-
 
 # Proximity neighbors (plot datasets only; skip for sample-only SB_2).
 # Choose the radius. By default, the function reads all IDs from this plot's
@@ -146,7 +143,6 @@ manual_plot <- plots[[1]]
 #   radius = 10
 # )
 # ids_for_cbh <- unique(c(names(neighbors), unlist(neighbors)))
-
 
 ## Annotate CBH. For a plot, restrict to the sample trees and neighbors:
 # annotate_cbh(
@@ -206,12 +202,22 @@ manual_plot <- plots[[1]]
 # B: Metrics Computation -------------------------------------------------------
 
 ## Run only after the plot's manual preparation and review are complete.
-for (plot in plots) {
-  metrics_computation(
-    data_root = example$work_dir,
-    dataset_name = plot$dataset,
-    plot_name = plot$plot,
-    plot_filename = plot$plot_filename,
-    overwrite = FALSE
-  )
-}
+## Save automatic base-graphics output in the working copy.
+old_device <- getOption("device")
+options(device = function(...) {
+  grDevices::pdf(file.path(example$work_dir, "Rplots.pdf"), ...)
+})
+tryCatch(
+  {
+    for (plot in plots) {
+      metrics_computation(
+        data_root = example$work_dir,
+        dataset_name = plot$dataset,
+        plot_name = plot$plot,
+        plot_filename = plot$plot_filename,
+        overwrite = FALSE
+      )
+    }
+  },
+  finally = options(device = old_device)
+)

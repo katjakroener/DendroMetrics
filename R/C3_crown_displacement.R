@@ -4,7 +4,15 @@
 ######################################################
 
 #' Compute crown displacement and contributions of stem lean and
-#' lateralbranch growth
+#' lateral branch growth.
+#' Crown-centroid displacement was defined as the horizontal distance between
+#' the stem base and the crown centroid; its direction was recorded as the
+#' azimuth in degrees clockwise from north. Total horizontal displacement was
+#' decomposed into a stem lean component, from the stem base to the stem position
+#' at crown-centroid height, and a lateral branch growth and crown lean component,
+#' from that stem position to the crown centroid. The components' projected
+#' shares of total displacement were expressed as percentages.
+#' Direction and projected shares are undefined when total displacement is zero.
 #'
 #' @param tree_data Data frame containing tree-level metrics, including
 #' crown centroid coordinates, stem base coordinates, stem coordinates at
@@ -18,9 +26,6 @@
 #'
 #' @export
 #' @examples
-# Draft description (review against code):
-# Crown centroid displacement was defined as the horizontal distance between the stem base and the 3D crown centroid. The direction of this displacement was also recorded as the azimuth vector of the dispalacement. The total displacement was further decomposed into a stem lean component, from the stem base to the stem position at crown centroid height, and a lateral branch growth and crown lean component, from the stem position at crown centroid height to the crown centroid. The components projected shares of the total displacement were expressed as percentages.
-# Crown-centroid displacement was defined as the horizontal distance between the stem base and the crown centroid and the azimuth vector of this displacement was also recorded as the displacement direction, expressed in degrees clockwise from north. The total horizontal displacement was then decomposed into a stem lean component, from the stem base to the stem position at crown-centroid height, and a lateral branch growth and crown lean component, from the stem position at crown-centroid height to the crown centroid.
 compute_displacement <- function(tree_data) {
   # ---- Required columns (updated names) ----
   required_columns <- c(

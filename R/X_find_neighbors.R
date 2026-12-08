@@ -179,10 +179,13 @@ sample_hull_edge_sf <- function(hull_sf, n_points = 150) {
 #' based on the specified method and parameters.
 #' @export
 #'
-#' @examples
-#'
-#' manuscript methods draft
-#' Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours.
+#' @details
+#' Proximity neighbours provide candidates for structural-neighbour analysis.
+#' The voxel-based method selects occupied XY voxel indices in a square around
+#' the focal stem base, with half-width set by the radius and voxel size; it does
+#' not apply an exact circular distance filter. The direct method uses a radial
+#' point-distance filter. The workflow uses 0.2-m voxels; the search radius is
+#' configurable and depends on the prepared inputs.
 identify_proximity_neighbors <- function(
   las,
   voxel_points = NULL,
@@ -324,6 +327,18 @@ identify_proximity_neighbors <- function(
 
 #' Process a single focal tree and its identified proximity neighbors to determine
 #' which neighbors are structural neighbors (unobstructed crown contact).
+#' Candidate pairs are checked for vertical crown overlap using crown base
+#' heights and tree tops. The overlapping crown region is subdivided into
+#' vertical slices, and slices with fewer than five points per tree are ignored.
+#' For each slice, the horizontal centroids define a local axis. The outer crown
+#' contour of each tree is approximated by a 2D convex hull, whose sampled
+#' boundary points are projected onto the axis. A slice is unobstructed if its
+#' minimum signed projected difference is at most the distance threshold and
+#' no more than five other-tree points lie in the corridor between centroids.
+#' A pair is retained if enough slices qualify. The workflow uses 0.5-m slices,
+#' a 3-m threshold, a 2-m-wide corridor and at least ten qualifying slices.
+#' The lower-level default is three slices. Signed differences can be negative;
+#' they should not be interpreted as conventional absolute separation.
 #'
 #' @param focal_id The TreeID of the focal tree for which structural neighbors
 #' are being identified.
@@ -340,9 +355,8 @@ identify_proximity_neighbors <- function(
 #' analyze for crown overlap and obstruction (default: 0.5).
 #' @param corridor_width The width (in meters) of the corridor around the axis
 #' between tree centroids used to check for potential obstructions (default: 2).
-#' @param distance_threshold The maximum distance (in meters) between crown edges
-#' along the axis for a slice to be considered as having potential contact
-#' (default: 3).
+#' @param distance_threshold Upper limit (in meters) for the minimum signed
+#' projected difference of crown boundaries along the axis (default: 3).
 #' @param min_unobstructed_slices The minimum number of vertical slices with
 #' potential contact and no obstruction required for a neighbor to be classified
 #' as a structural neighbor (default: 3).
@@ -359,11 +373,6 @@ identify_proximity_neighbors <- function(
 #' data frame with detailed information for each vertical slice analyzed for each
 #' neighbor (including z_mid, min distance, and whether the slice was blocked).
 #' @export
-#'
-#' @examples
-#'
-#' manuscript methods draft
-#' Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours. Candidate pairs were then checked for vertical crown overlap using the manually annotated crown base heights and the tree tops. Pairs were retained only if the vertical overlap exceeded 5 m. The overlapping crown region was subdivided into 0.5-m vertical slices, and slices containing fewer than five points per tree were ignored. For each slice, the horizontal centroids of the two slice point clouds defined a local axis. The outer crown contour of each tree was approximated by a 2D convex hull of the slice points, boundary points were sampled along the hull and their positions were projected onto the local axis. A slice pair was considered to have unobstructed contact when the minimum separation between the projected crown boundaries was smaller than 3 m and no points from other trees occurred within a 2-m corridor around the axis. Trees were classified as structural neighbours if at least ten slice pairs met these criteria.
 #'
 process_focal_tree <- function(
   focal_id,
@@ -824,6 +833,9 @@ process_focal_tree <- function(
 ## Function to parallelize structural neighbor processing across focal trees ---
 
 #' Parallel structural neighbor identification for multiple focal trees.
+#' The workflow checks candidate pairs for vertical crown overlap and contact
+#' in vertical slices, using sampled convex hulls and an obstruction corridor.
+#' See process_focal_tree() for the criterion and workflow settings.
 #'
 #' @param read_path The directory path where the LAS file is located and where
 #' results will be saved.
@@ -845,9 +857,8 @@ process_focal_tree <- function(
 #' analyze for crown overlap and obstruction (default: 0.5).
 #' @param corridor_width The width (in meters) of the corridor around the axis
 #' between tree centroids used to check for potential obstructions (default: 2).
-#' @param distance_threshold The maximum distance (in meters) between crown
-#' edges along the axis for a slice to be considered as having potential contact
-#' (default: 3).
+#' @param distance_threshold Upper limit (in meters) for the minimum signed
+#' projected difference of crown boundaries along the axis (default: 3).
 #' @param min_unobstructed_slices The minimum number of vertical slices with
 #' potential contact and no obstruction required for a neighbor to be classified
 #' as a structural neighbor (default: 3).
@@ -870,8 +881,6 @@ process_focal_tree <- function(
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# Structural neighbours were identified for all sample trees in datasets with manually segmented neighbouring trees. First, proximity neighbours were obtained by a radial search on a 20-cm voxelized representation of the plot point cloud and trees with at least one point within 5-15 m of the focal tree stem base, depending on stand density, were retained as candidate neighbours. Candidate pairs were then checked for vertical crown overlap using the manually annotated crown base heights and the tree tops. Pairs were retained only if the vertical overlap exceeded 5 m. The overlapping crown region was subdivided into 0.5-m vertical slices, and slices containing fewer than five points per tree were ignored. For each slice, the horizontal centroids of the two slice point clouds defined a local axis. The outer crown contour of each tree was approximated by a 2D convex hull of the slice points, boundary points were sampled along the hull and their positions were projected onto the local axis. A slice pair was considered to have unobstructed contact when the minimum separation between the projected crown boundaries was smaller than 3 m and no points from other trees occurred within a 2-m corridor around the axis. Trees were classified as structural neighbours if at least ten slice pairs met these criteria.
 identify_structural_neighbors_parallel <- function(
   read_path,
   las_file,

@@ -1,9 +1,13 @@
 # Point-cloud preparation and metric computation: working map
 
-This is a map of the current research scripts, not a validated one-click pipeline.
+This is a map of the current research scripts, not a validated preparation pipeline.
 Run scripts from the repository root and inspect them before running: many write
 directly into the input data tree and can overwrite existing files. Use a copy of
 the data for testing. Example preparation is partial; end-to-end comparison is pending.
+
+For the prepared SB_1 metrics example, see `README.md` and
+`Scripts/run_example.R`. That script also contains commented manual preparation
+sections, which are not run for the prepared example.
 
 ## WIP update: SB_1 (2026-11-30)
 
@@ -131,8 +135,11 @@ see `Scripts/Statistical_Analysis/Q2/Q2_clean_README.md`.
 
 ## Local paths
 
-For the newer `Scripts/B_Metrics_Computation.R` stem workflow, install the
-compatible package once in a fresh R session:
+For the newer `Scripts/B_Metrics_Computation.R` stem workflow, the intended
+compatible revision is shown below. It installed and passed an export check in
+an isolated R 4.5.1 library when launched through Positron on this Windows
+system. A shell-launched attempt failed during lazy loading, so a portable,
+end-to-end fresh installation remains unverified.
 
 ```r
 remotes::install_github("JulFrey/CspStandSegmentation@40ac127a2860e23d912808694710266f7d7742ab")
@@ -146,6 +153,21 @@ optional `CNN_CHECKPOINT` path overrides the download (the user supplies and
 is responsible for validating that file). B's stem code no longer requires a
 CSP source checkout. Restart R when switching incompatible package versions.
 Other dependencies, including torch's native libraries, must also be installed.
+
+`Scripts/setup_example.R` is an experimental separate-library installer; it is
+not called by `run_example.R` because the clean installation test has not
+passed in one uninterrupted run. In the clean test, Torch downloaded its native
+runtime but failed its automatic load check when launched from the shell. After
+restarting and launching through Positron, setup completed and a simple Torch
+tensor worked with the normal verification enabled. The shell-launched R process
+still exited abnormally. Do not disable verification as a general fix.
+
+Using the resulting isolated R 4.5.1 library, the two-plot example launched
+through Positron completed with process exit status 0: SB_1 produced two metric
+rows and two driver rows, and sample-only SB_2 produced five metric rows. No
+step-error log was found. The run reported 37 warnings whose details were not
+captured, so inspect warnings on subsequent runs. The setup was assembled in
+multiple sessions, not validated as a single uninterrupted clean install.
 
 The following notes describe the older scripts and have not been revalidated
 for the newer B workflow:

@@ -18,6 +18,15 @@ library(future.apply)
 #' bounding box defined by nearest neighbor search. Two alpha shapes are
 #' computed for points of each tree within the bounding box, and returned as a
 #' list.
+#' Crown complementarity was quantified for structural neighbour pairs
+#' following van der Zee et al. (2021; https://doi.org/10.1093/aob/mcab035).
+#' For each tree pair, crown points above
+#' crown base height were voxelized at 5 cm resolution, and a pair-specific
+#' bounding box around the potential contact zone was defined from nearest
+#' neighbours in both directions between the two voxelized crowns (search
+#' distance: 3 m). Tree-specific alpha shapes were then computed for the crown
+#' points within this bounding box (workflow alpha = 1). Surface triangle
+#' centroids and unit normals were extracted from the resulting crown surfaces.
 #'
 #' @param tree1 LAS object for tree 1.
 #' @param tree2 LAS object for tree 2.
@@ -42,9 +51,6 @@ library(future.apply)
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# Crown complementarity was quantified for structural neighbour pairs following van der Zee et al. (2021).
-# For each tree pair, crown points above crown base height were voxelized at 5 cm resolution, and a pair-specific bounding box around the potential contact zone was defined from reciprocal nearest-neighbour points between the two voxelized crowns (search distance: 3 m). Tree-specific alphashapes were then computed for the crown points within this bounding box (alpha = 1). Surface triangle centroids and unit normals were extracted from the resulting crown surfaces.
 compute_alphashapes <- function(
   tree1,
   tree2,
@@ -228,8 +234,17 @@ compute_alphashapes <- function(
 
 ## Function to compute shape complementarity -----------------------------------
 
-#' Function to compute the shape complementarity between two tree crowns, based
-#' on closest points and their surface normals.
+#' Compute crown shape complementarity using two directional nearest-neighbor
+#' searches between alpha-shape surface triangle centers. Unique triangles
+#' selected in each direction are paired with their nearest triangles on the
+#' other shape; pairs are not required to be mutually nearest. One normal in
+#' each pair is reversed before calculating cosine similarity. The reported
+#' mean similarity averages the two directional mean similarities equally.
+#' Following van der Zee et al. (2021; https://doi.org/10.1093/aob/mcab035),
+#' complementarity is summarized as the
+#' mean cosine similarity of the paired unit normals; the mean distance between
+#' paired triangle centroids is also recorded. The sign describes alignment of
+#' the compared normals and is not a validated general classifier of overlap.
 #'
 #' @param conchulls A list of two alpha shapes representing the contact zones
 #' between the two crowns, as returned by `compute_alphashapes()`.
@@ -241,9 +256,6 @@ compute_alphashapes <- function(
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# Crown complementarity was quantified for automatically identified structural neighbouring tree pairs with sufficient crown contact following van der Zee et al. (2021). This analysis was only conducted where the neighbours of sample trees were manually segmented and tree neighbouring pairs with structural crown contact. Facing triangles of the crown alphashapes (alpha = 1) were identified by reciprocal nearest-neighbour matching. Complementarity was expressed as the cosine similarity of unit surface normals of paired facing triangles averaged for each tree pair, ranging from minus one for fully opposed normals to one for perfectly aligned normals. Similarity values below zero therefore reflect overlapping crowns and values above zero non-overlapping crowns with shape similarity increasing towards one. Additionally, we recorded the average distance between paired facing triangles.
-# Facing triangles were identified by reciprocal nearest-neighbour matching of triangle centroids, and complementarity was calculated as the cosine similarity of paired unit normals, ranging from −1 to 1. For each tree pair, complementarity was summarized by the mean similarity; the mean inter-triangle distance was also recorded.
 shape_complementarity <- function(conchulls, plot = FALSE) {
   #concave hulls of the contact zones of the two tree crowns
   conc1 <- conchulls[[1]]

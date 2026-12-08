@@ -1,10 +1,37 @@
 ## Function to compute and save  alpha shapes for individual tree crowns and
 #  derive crown volume, surface area and compactness ---------------------------
 
-#' Compute alpha shape and compactness metrics for individual tree crowns.
+# Match the original downstream analysis, including its handling of missing and
+# invalid measurements. The quotient is not rounded further.
+compute_crown_complexity_index <- function(volume, surface_area) {
+  stopifnot(
+    is.numeric(volume),
+    is.numeric(surface_area),
+    length(volume) == length(surface_area)
+  )
+  invalid <- function(x) {
+    is.nan(x) | (!is.na(x) & (!is.finite(x) | x <= 0))
+  }
+  if (any(invalid(volume) | invalid(surface_area))) {
+    stop("CCI requires positive finite volume and surface area; no rows removed.")
+  }
+  surface_area / (pi^(1 / 3) * (6 * volume)^(2 / 3))
+}
+
+#' Compute alpha shape, compactness and complexity metrics for individual tree crowns.
 #' Saves alpha shapes as RDS file and returns a data frame with crown volume,
 #' surface area, and compactness for each tree. Compactness is defined as the
-#' ratio of crown volume to surface area.
+#' ratio of crown volume to surface area. Crown complexity is surface area
+#' divided by the surface area of an equal-volume sphere, using the reported
+#' volume and surface area rounded to two decimal places.
+#' 3D crown alpha shapes (workflow alpha = 1) were fit using the alphashape3d
+#' R package (Lafarge and Pateiro-Lopez, 2023; package DOI:
+#' https://doi.org/10.32614/CRAN.package.alphashape3d) to extract crown volume
+#' and surface area for crown metrics. Crown volume was strongly correlated with
+#' DBH in the study (Spearman's rho = 0.75), reflecting allometric scaling. To
+#' isolate species-specific variation from tree size, a relative crown volume
+#' was derived using back-transformed residuals from a species-pooled log-log
+#' model with DBH. This downstream calculation is not computed here.
 #'
 #' @param tree_list Named list of LAS objects for individual trees, with TreeID
 #' as names.
@@ -18,15 +45,10 @@
 #' @returns A list containing:
 #' - `ashape_list`: A named list of ashape3d objects for each tree.
 #' - `crown_metrics`: A data frame with columns TreeID, crown_volume,
-#' crown_surface_area, and crown_compactness.
+#' crown_surface_area, crown_compactness, and crown_complexity_index.
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# 3D crown alpha shapes (alpha = 1) were fit using the alphashape3d R-package (Lafarge and Pateiro-Lopez, 2023) to extract the crown volume and crown surface area required for the computation of the crown volume, complexity, and complementarity metrics.
-# Crown volume, derived from the crown alphashape, was strongly correlated with DBH (Spearman’s ρ = 0.75), reflecting allometric scaling. To isolate species-specific variation of crown volume from tree size, we derived a relative crown volume metric using back transformed residuals from a species-pooled log-log model with DBH.
-# The crown complexity index was computed as the ratio of the crown alpha shape surface area to the surface area of a sphere with the same volume as the crown alpha shape.
-# The relative metric is a downstream statistical analysis, not computed here.
 compute_alphashape_compactness <- function(
   tree_list,
   cbh_data = NULL,
@@ -41,7 +63,8 @@ compute_alphashape_compactness <- function(
     TreeID = names(tree_list),
     crown_volume = NA,
     crown_surface_area = NA,
-    crown_compactness = NA
+    crown_compactness = NA,
+    crown_complexity_index = NA
   )
 
   #loop through trees in list
@@ -79,6 +102,9 @@ compute_alphashape_compactness <- function(
     sn <- alphashape3d::surfaceNormals(alpha_shape)
     crown_surface_area <- round(sum(sqrt(rowSums(sn$normals^2))), 2)
     crown_compactness <- round(crown_volume / crown_surface_area, 2)
+    crown_complexity_index <- compute_crown_complexity_index(
+      crown_volume, crown_surface_area
+    )
 
     #add to alphashape list
     ashape_list[[this_id]] <- alpha_shape
@@ -87,6 +113,7 @@ compute_alphashape_compactness <- function(
     crown_metrics$crown_volume[i] <- crown_volume
     crown_metrics$crown_surface_area[i] <- crown_surface_area
     crown_metrics$crown_compactness[i] <- crown_compactness
+    crown_metrics$crown_complexity_index[i] <- crown_complexity_index
   } #End of tree loop
 
   #save all alphashapes in RDS file
@@ -108,11 +135,19 @@ compute_alphashape_compactness <- function(
 
 ## Function to compute global radii asymmetry ----------------------------------
 
-#' Compute global radii metrics from alpha shape surface. Radii are defined as
-#' the distance from the centroid to the center of each triangle on the alpha
-#' shape surface and are weighted by the area of the triangle. Metrics include
-#' mean, standard deviation, variance, coefficient of variation (CV),
+#' Compute global radii metrics from triangles stored in the alpha-shape object,
+#' including non-boundary triangles. Radii are the distances from the crown
+#' centroid to triangle centers, and weighted metrics use triangle areas. Metrics
+#' include mean, standard deviation, variance, coefficient of variation (CV),
 #' area-weighted CV, and the 90th-10th percentile spread of the radii distribution.
+#' The variation in 3D crown radii was computed as the area-weighted CV of
+#' distances from the crown centroid to the centroids of triangles stored in
+#' the crown alpha-shape object, including non-boundary triangles. In the study,
+#' the CV of 3D radius was strongly correlated with crown slenderness
+#' (Spearman's rho = 0.78), as very slender or stout crowns inherently exhibit
+#' greater radius variance. A relative 3D radius variation metric was derived
+#' using back-transformed residuals from a log-log model with crown slenderness.
+#' This downstream calculation is not computed here.
 #'
 #' @param alpha_list Named list of ashape3d objects for each tree, with TreeID
 #' as names.
@@ -129,10 +164,6 @@ compute_alphashape_compactness <- function(
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# The variation 3D crown radii was computed as the CV of the area-weighted distances from the crown centroid to the crown alphashape surface triangle centroids.
-# The CV of the 3D radius was strongly correlated with crown slenderness (Spearman’s ρ = 0.78), as very slender or stout crowns inherently exhibit greater radius variance. To isolate radius variation from slenderness, we derived a relative 3D radius variation metric using back transformed residuals from a log-log model with the crown slenderness ratio.
-# The relative metric is a downstream statistical analysis, not computed here.
 global_radii_metrics <- function(
   alpha_list,
   tree_data,
@@ -289,11 +320,15 @@ global_radii_metrics <- function(
 
 ## Function to compute local surface roughness (local normal variance) ---------
 
-#' Compute local surface roughness metrics from alpha shape surface. Roguhness
-#' is weighted by the area of the neighbor triangles and is defined as the
-#' average root mean square of the angular deviation (in degrees) between the
-#' normal of each triangle and the mean normal of its spatial neighbors within a
-#' specified radius.
+#' Compute local surface roughness from alpha-shape surface triangles. For each
+#' eligible triangle, compute the angle in degrees between its unit normal and
+#' the normalized, unweighted mean of its neighbors' unit normals. Neighbors
+#' have triangle centers within the specified radius, excluding the triangle
+#' itself. The reported roughness is the root mean square of these angles across
+#' triangles with at least two neighbors; at least three valid angles are needed.
+#' The workflow calculates roughness using neighbourhood radii of 0.5, 1, 2, 3
+#' and 5 m. A radius of 3 m was selected for the primary analysis to characterize
+#' branch-scale crown structure while retaining a local measure.
 #'
 #' @param alpha_list Named list of ashape3d objects for each tree, with TreeID
 #' as names.
@@ -314,9 +349,6 @@ global_radii_metrics <- function(
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# The local surface roughness was computed as the root mean square (RMS) angular deviation between each surface triangle normal and neighbouring triangle normals within a radius of 3 m, reflecting primary branch-scale crown plasticity.
-# To examine the scale dependence of local surface roughness, we calculated the metric using neighbourhood radii of 0.5, 1, 2, 3 and 5 m (Figure 1). We selected a radius of 3 m for the primary analysis to characterize branch-scale crown structure while retaining a local measure.
 local_surface_roughness <- function(
   alpha_list,
   tree_data,

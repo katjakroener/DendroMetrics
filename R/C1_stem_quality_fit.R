@@ -2,9 +2,6 @@ library(CspStandSegmentation)
 library(data.table)
 library(rgl)
 
-#manuscript methods draft
-#To compute the stem-related metrics, first the stem needed to be defined. The section of the stem was defined from the stem base to the manually annotated stem height for broadleaved trees and the manually annotated crown base height for conifers. We used a custom function to fit stem circles to height slices of tree point clouds to fit stem circles to 0.3 m thick slices along the stem section  (StemInventory-branch in the CspStandSegmetnation R-package, Larysch et al. (2025). The circle fits were filtered to remove implausible estimates near the stem base using two criteria. First, radii in the lowest 10% of stem slices were compared with a reference section between 10% and 30% of stem height and removed if they were smaller than the lower outlier threshold defined by the reference distribution (Q1 − 1.5 × IQR) and below 75% of the maximum radius in the basal 10% of slices. Second, abrupt lateral shifts between consecutive circle centres were detected from centre-to-centre distances and removed if they exceeded a threshold of median distance plus three times the median absolute deviation. This lateral-shift filter was applied only to the lowest three circles. Circles flagged by either criterion were excluded from further analyses.
-
 ##### initial dbh fit #####
 
 # na2true <- function(x) {
@@ -495,11 +492,14 @@ fit_dbh_single_tree <- function(
 #seed = seed
 #p_min = p_min
 
-# Draft description (review against code):
-# Stem-related metrics were derived from circles fitted to stem cross-sections in 0.3 m height slices using the StemInventory-branch of the CspStandSegmentation  (Larysch et al., 2025).
-# The stem section extended from the stem base to the manually annotated stem height in broadleaved trees and to the manually annotated crown base height in conifers.
-# We used a CNN trained to fit stem circles to height slices of tree point clouds to fit stem circles to 0.3 m thick slices along the stem section  (StemInventory-branch in the CspStandSegmetnation R-package, Larysch et al., 2022).
-# JF: maybe we describe this: "with a custom AI based circle fitting model"
+#' Stem-related metrics were derived from circles fitted to stem cross-sections
+#' in 0.3 m height slices using the StemInventory branch of CspStandSegmentation
+#' (Larysch et al., 2025; https://doi.org/10.1007/s10342-025-01796-z).
+#' The stem section extends from the stem base to the
+#' supplied stem height, or to a lower annotated bifurcation if present. In the
+#' workflow, conifers use crown base height unless the original stem height is
+#' lower; broadleaves use their annotated stem height. Circle fits are filtered
+#' before subsequent metrics are calculated; see clean_circles() for criteria.
 compute_all_stem_circles <- function(
   tree_list,
   tree_data,

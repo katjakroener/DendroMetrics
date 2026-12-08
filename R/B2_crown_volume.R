@@ -2,16 +2,15 @@
 ## B2 Compute crown volume asymmetry ##
 #######################################
 
-#' Compute total crown volume and volume asymmetry along tree height, crown
-#' height and cardinal direction. Crown volume is computed using alpha shapes.
-
-#' TODO
-#' for crown volume along tree_height use cbh or scbh or flexible depending on
-#' species?
-
-#' Function to compute total crown volume and volume asymmetry (volume in
-#' sections) along tree height, crown height and cardinal direction for
-#' individual tree point clouds.
+#' Compute volume asymmetry along tree height, crown height and cardinal
+#' direction. Partition volumes are computed using alpha shapes.
+#' The function calculates volumes in sections for individual tree point clouds.
+#' Crown volume asymmetry was quantified by partitioning crown points into eight
+#' cardinal sectors around the stem base, and into equal-thickness layers along
+#' tree height and crown length (ten layers in the workflow). Volumes were
+#' derived from sector or layer alpha shapes (workflow alpha = 1). Further sector
+#' volumes and coefficients of variation (CVs) are calculated by
+#' crown_volume_asymmetry2().
 #'
 #' @param tree_list List of LAS files for individual trees to be processed.
 #' @param data Data frame containing tree information, including TreeID, stem
@@ -26,15 +25,12 @@
 #' @param verbose Logical flag indicating whether to print progress messages
 #' during processing (default: TRUE).
 #'
-#' @returns An updated data frame with new columns for total crown volume,
-#' volume in cardinal sectors, and volume in vertical layers.
+#' @returns An updated data frame with volume in cardinal sectors and vertical
+#' layers.
 #' @export
 #'
 #' @examples
 
-# Draft description (review against code):
-# Crown volume asymmetry was quantified by partitioning the crown points into eight cardinal sectors, with the stem base and the stem position at crown centroid height as the origin, and into ten equal-thickness layers along tree height and crown length.
-# For each partitioning scheme, partition volumes were derived from sector or layer alphashapes (alpha = 1) and summarized by their coefficient of variation (CV).
 compute_volume_asymmetry <- function(
   tree_list = tree_list,
   data = NULL,

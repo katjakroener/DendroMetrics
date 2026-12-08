@@ -6,6 +6,15 @@
 #' Function to compute crown shape and main axis orientation metrics for 
 #' individual tree crowns based on PCA.
 #'
+#' Crown points at or above crown base height are centred and subjected to PCA.
+#' For eigenvalues ordered from largest to smallest (lambda1, lambda2, lambda3),
+#' anisotropy is (lambda1 - lambda3) / lambda1, linearity is (lambda1 - lambda2)
+#' / lambda1, and planarity is (lambda2 - lambda3) / lambda1. The first
+#' eigenvector is oriented upwards and describes the main crown axis. Its zenith
+#' is measured from vertical, and its azimuth clockwise from +Y toward +X
+#' (north toward east when the coordinates follow this convention). Reported
+#' metrics and axis components are rounded to two decimal places.
+#'
 #' @param tree_list List of LAS files for individual trees to be processed. 
 #' @param data Data frame with tree-level information, including TreeID and cbh.
 #' @param verbose Logical, whether to print progress messages. Default is TRUE.

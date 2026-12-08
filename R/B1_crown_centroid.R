@@ -11,6 +11,8 @@
 ## Function to compute crown centre for individual tree point clouds -----------
 
 #' Compute crown centre (3D) for individual tree point clouds (normalized & downsampled)
+#' The crown centroid was calculated as the mean of the 3D coordinates of the
+#' downsampled crown points.
 #'
 #' @param tree_list List of LAS files for individual trees to be processed.
 #' @param cbh_data Data frame containing crown base height (CBH)
@@ -29,8 +31,6 @@
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# The crown centroid was calculated as the mean of the 3D coordinates of the downsampled crown points.
 compute_crown_centre <- function(
   tree_list = tree_list,
   cbh_data = NULL,

@@ -4,6 +4,13 @@
 
 #' Fit stem linear axis from stem base to top for a given dataframe
 #' of fitted stem circles
+#' To derive stem lean metrics, the cleaned circle fits were used to define a
+#' stem axis. By default, the X and Y coordinates of the lowest and highest
+#' three circle centres were averaged to obtain stem base and top positions;
+#' Z coordinates were taken as the original base height (default zero) and the
+#' highest circle height. Stem lean magnitude is the zenith angle relative to
+#' the vertical; direction is its azimuth, clockwise from +Y toward +X (north
+#' when +Y is north and +X is east).
 #'
 #' @param circle_df Data frame containing fitted stem circles with
 #' columns `center_x`, `center_y`, and `slice_z`.
@@ -16,14 +23,6 @@
 #'
 #' @export
 #' @examples
-# Draft description (review against code):
-# To derive stem lean metrics, the cleaned circle fits were used to define a stem axis.
-# Specifically, the X and Y coordinates of the lowest and highest three circle centres
-# were averaged to obtain robust stem base and top positions, respectively, while the
-# corresponding Z coordinates were taken as the lowest (zero) and highest circle heights.
-# The vector connecting the base and top defined the stem axis. Stem lean magnitude was
-# quantified as the zenith angle of this vector relative to the vertical, and stem lean
-# direction as its azimuth (0–360°, clockwise from north).
 fit_stem_axis <- function(circle_df, z0_original = 0, n_avg = 3) {
   circle_df <- circle_df[order(circle_df$slice_z), ]
 
@@ -87,6 +86,10 @@ fit_stem_axis <- function(circle_df, z0_original = 0, n_avg = 3) {
 #' meters) or relative bins.Resampling means that the distance
 #' values are interpolated to either fixed height intervals
 #' (e.g., every 1 m) or relative bins (e.g., 10 bins from base to top).
+#' Stem bend was derived by comparing fitted circle centres with the straight
+#' stem axis connecting the base and top. For each circle centre, the orthogonal
+#' distance to the axis and the azimuth of the horizontal offset were calculated.
+#' The workflow summarizes stem bend magnitude as the median orthogonal distance.
 #'
 #' @param circle_df Data frame containing fitted stem circles with
 #' columns `center_x`, `center_y`, and `slice_z`.
@@ -99,8 +102,6 @@ fit_stem_axis <- function(circle_df, z0_original = 0, n_avg = 3) {
 #'
 #' @export
 #' @examples
-# Draft description (review against code):
-# Stem bend was derived by comparing the fitted circle centres with the straight stem axis connecting the base and top circle centres. For each circle centre, the orthogonal distance to the stem axis and the azimuth of the horizontal offset were calculated. Stem bend magnitude was defined as the median orthogonal distance.
 compute_bending_profile <- function(
   circle_df,
   line_fit,
@@ -273,6 +274,15 @@ predict_stem_at_height <- function(line_fit, height) {
 #' The IQR multiplier for radius outlier detection and the multiplier for jump
 #' detection can be adjusted using the `iqr_mult` and `jump_mult` parameters,
 #' respectively.
+#' The circle fits were filtered to remove implausible estimates near the stem
+#' base using two criteria. Radii in the lowest 10% of stem slices were compared
+#' with a reference section between 10% and 30% of stem height and removed if
+#' below both Q1 minus the IQR multiplied by the chosen factor and 75% of the
+#' maximum basal radius.
+#' The workflow uses Q1 - 0.7 * IQR; this function defaults to 1.5. Abrupt
+#' lateral shifts between consecutive circle centres were removed if they
+#' exceeded the median distance plus three times the median absolute deviation.
+#' This lateral-shift filter was applied only to the lowest three circles.
 #'
 #' @param circle_df Data frame containing fitted stem circles with columns
 #' `center_x`, `center_y`, and `slice_z`.
@@ -294,9 +304,6 @@ predict_stem_at_height <- function(line_fit, height) {
 #'
 #' @export
 #' @examples
-# Draft description (review against code):
-# The circle fits were filtered to remove implausible estimates near the stem base using two criteria. First, radii in the lowest 10% of stem slices were compared with a reference section between 10% and 30% of stem height and removed if they were smaller than the lower outlier threshold defined by the reference distribution (Q1 − 1.5 × IQR) and below 75% of the maximum radius in the basal 10% of slices. Second, abrupt lateral shifts between consecutive circle centres were detected from centre-to-centre distances and removed if they exceeded a threshold of median distance plus three times the median absolute deviation. This lateral-shift filter was applied only to the lowest three circles. Circles flagged by either criterion were excluded from further analyses.
-# WIP: the caller currently passes iqr_mult = 0.7; reconcile with the draft's 1.5 before interpreting results.
 clean_circles <- function(
   circle_df,
   z_check_frac = 0.10,
@@ -380,6 +387,10 @@ clean_circles <- function(
 #' bending metrics, and the stem position at the crown centroid height.
 #'
 #' Currently applying raw bending profiles for summary metrics.
+#' The stem position at crown-centroid height was determined by fitting a
+#' straight stem axis to the upper 10% of stem circles, with a minimum of three
+#' circles, and extracting the XY coordinates at crown-centroid height when
+#' axis_mode is "top_fraction".
 #'
 #' @param tree_list List of LAS objects, each representing an individual
 #' tree's point cloud.
@@ -409,8 +420,6 @@ clean_circles <- function(
 #'
 #' @export
 #' @examples
-# Draft description (review against code):
-# The stem position at crown-centroid height was determined by fitting a straight stem axis to the upper 10% of stem circles, with a minimum of three circles, and extracting the XY-coordinates at the crown-centroid height.
 compute_stem_structure_metrics <- function(
   tree_list,
   circle_list, # list of circle_df per tree (same order)

@@ -1,60 +1,59 @@
 # DendroMetrics
 
-**WORK IN PROGRESS:** research code for co-author review, not a validated or
-reproducible one-click release. The R functions calculate individual-tree
+**WORK IN PROGRESS:** Repository to calculate individual-tree
 morphological metrics (such as crown asymmetry and stem lean) and environmental
 drivers (such as competition and terrain) from LAS/LAZ point clouds.
 Manuscript-derived comments are draft descriptions to be reviewed against the
 code, not evidence of scientific equivalence.
 
-The Metrics and neighborhood methods — working draft (METHODS_DRAFT.md),
+The [metrics and neighborhood methods](METHODS.md)
 gives descriptions for metric computation and neighbour identification alongside implementation notes.
 
 ## Current SB_1 check
 
-The prepared local SB_1 example was run for sample trees 11 and 16. The metrics
-and drivers workflow reached its completion marker and produced both
-`SB_1_all_individual_tree_metrics.csv` and `All_external_drivers.csv`, each with
-two rows for those IDs. This is a diagnostic, not a scientific validation: R
-reported 29 warnings and exited abnormally after completion (Windows status
-`-1073741819`); the warning details and shutdown issue remain unresolved.
-Tree 22 is not a focal sample because it is missing from the inventory, although
-it can still occur as a neighbor. Its inventory entry needs investigation.
+The prepared SB_1 metrics and drivers workflow produced both output tables for
+sample trees 11 and 16. In a shell-launched Windows R run, the process exited
+with status `-1073741819` after completion; the cause remains unresolved.
 
 ## Running the example
 
-See `Scripts/WORKFLOW.md` for the workflow, dependencies and caveats, and
-`Scripts/run_example.R` for the preparation and computation sections. The
-example is not a single script to run without review: preparation includes
-manual decisions. `Example/Data/SB/SB_1` contains the plot, prepared tables,
-inventory and proximity list, downsampled sample trees 11 and 16, and normalized
-trees for those samples and their saved proximity-neighbor candidates. It is
-intended for the existing two-tree selection, not a complete set of all plot
-trees or a validated preparation-from-scratch example.
-Use a **fresh copy** of the inputs: computation writes intermediate and final
-files and may leave partial results. Do not run it directly on the originals.
-
-For the prepared SB_1 metrics and drivers, copy `Example/Data` to a new working
-directory, install the required dependencies, then run from the repository root:
+`Scripts/run_example.R` is a section-by-section workflow, including commented
+manual preparation steps. It copies `Example/Data` to `Example/Data_copy`,
+then computes metrics for the plots in its list. From the repository root in R,
+run the sections in order, or source the file:
 
 ```r
-# Set this before loading rgl when running without a display, if needed.
-Sys.setenv(RGL_USE_NULL = "TRUE")
-source("Scripts/B_Metrics_Computation.R")
-metrics_computation(
-  data_root = "path/to/fresh/copy/of/Data",
-  dataset_name = "SB", plot_name = "SB_1",
-  plot_filename = "SB_1_plot.laz"
-)
+source("Scripts/run_example.R")
 ```
 
-This writes the two final CSVs in the copied `SB/SB_1` folder. Use another fresh
-copy for a rerun; existing structural-neighbor results cannot be reused safely.
-The SB_1 point clouds are large (approximately 600 MB in total); review file
-permissions and Git hosting limits before committing or sharing them.
+Alternatively, use `Rscript --vanilla Scripts/run_example.R` from a terminal in
+the repository root. Results and intermediates are written to the corresponding
+plot folders under `Example/Data_copy`. For another run, change `DATA_DIR` in
+the script to a new path outside `Example/Data`. Allow disk space for the input
+copy and results. SB_1 computes tree metrics and plot-level drivers for trees 11
+and 16; SB_2 computes tree metrics for five sample trees, without plot-level
+drivers.
 
-The stem workflow needs a compatible `CspStandSegmentation` installation, Torch
-native libraries and a pinned model checkpoint; installation and checkpoint
-details are in `Scripts/WORKFLOW.md`. Dependency versions have not yet been
-locked or validated on a clean installation. Before external distribution,
-check the permissions for the data and model and choose a repository license.
+This example requires the R dependencies, Torch's native runtime, and a
+stem-compatible `CspStandSegmentation`. An experimental setup installs missing
+packages in a separate library. From the repository root in a fresh R session:
+
+```r
+source("Scripts/setup_example.R")
+setup_example()
+```
+
+If Torch's runtime was just installed, restart R and run these two lines again
+before running the example. Run them again in later fresh sessions to select the
+separate library. On Windows, the isolated setup and both plots worked when
+launched through Positron, although setup required a restart; shell-launched R
+exited abnormally on the test machine. A one-pass clean installation and other
+systems remain unverified. See `Scripts/WORKFLOW.md` for details.
+
+The first stem run downloads a verified model checkpoint. Internet access and a
+C++ build toolchain (Rtools on Windows) are required for installation. Restart
+R before switching between incompatible CSP versions.
+
+If a run stops, partial files remain in the working folder;
+choose a new working path to retry. The preparation steps in `run_example.R` are
+commented out: for new data, select and adapt them deliberately, in order.

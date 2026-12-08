@@ -6,7 +6,7 @@
 
 #'
 #' @description
-#' #' Compute crown ratios from tree point clouds and tree data. Ratios computed:
+#' Compute crown ratios from tree point clouds and tree data. Ratios computed:
 #' hd_ratio, crown_length, crown_depth_ratio, crown_slenderness_ratio,
 #' top_heaviness, crown_max_radius, sun_crown_ratio.
 #' The function processes each tree in `tree_list` and updates the corresponding
@@ -16,8 +16,8 @@
 #' The hd-ratio is the ratio of tree height to diameter at breast height (DBH).
 #' The crown length is the vertical distance from the crown base to the tree top.
 #' The crown depth ratio is the ratio of crown length to tree height.
-#' The crown slenderness ratio is the ratio of the maximum horizontal crown
-#' radius to the crown length.
+#' The crown slenderness ratio is crown length divided by maximum horizontal
+#' crown radius, using the reported values rounded to two decimal places.
 #' The "top-heaviness" ratio is defined as:
 #' \deqn{ \mathrm{top\_heaviness} = z_{\mathrm{max\_extent}} / z_{\mathrm{top}} }
 #' where \eqn{z_{\mathrm{max\_extent}}} is the height of the crown point with the
@@ -26,6 +26,15 @@
 #' The sun crown ratio is the ratio of the "sun crown length" (the vertical
 #' distance from the maximum crown radius point to the tree top) to the total
 #' crown length.
+#'
+#' Crown ratios were calculated based on the manually annotated crown base
+#' heights, together with previously computed tree heights and maximum crown
+#' radii. In the workflow, the maximum horizontal crown radius is the maximum
+#' distance of crown points above the crown base from the mean XY position of
+#' points in the CBH band. The band is centred on min(Z) + CBH, has a half-width
+#' of 0.2 m and uses strict bounds and complete, unique XYZ points.
+#' Top heaviness follows Pretzsch et al. (2022):
+#' https://doi.org/10.1007/s00468-022-02297-x
 #'
 #' @param tree_list List of LAS objects for individual trees, each containing
 #' point cloud data with columns `X`, `Y`, `Z`. The list should be named with
@@ -54,14 +63,6 @@
 #'
 #' @examples
 #' @export
-# Draft description (review against code):
-# Crown ratio metrics were calculated from crown base height, tree height, maximum crown radius and the height of the latter.
-# Crown ratios were calculated based on the manually annotated crown base heights, together with previously computed tree heights and maximum crown radii.
-# The maximum horizontal crown radius was defined as the horizontal distance from the crown centre at the crown base (CBH ±0.2 m).
-# The crown depth ratio was computed as the ratio of crown length to tree height, and the crown slenderness ratio as the ratio of the maximum horizontal crown radius to the crown length.
-# The top heaviness was defined as the ratio of the height of this maximum crown radius to tree height, following Pretzsch et al. (XX).
-# The sun crown ratio is the proportion of crown length above the height of the maximum horizontal crown radius to the total crown length.
-# Manuscript also states: The maximum crown radius was defined as the horizontal distance between the crown centroid and the farthest point in the crown.
 crown_ratios <- function(
   tree_list = tree_list,
   tree_data = NULL,
@@ -185,8 +186,15 @@ crown_ratios <- function(
     sun_crown_length <- z_top - h_cr_max
     #get sun crown ratio (sun_crown_length / crown_length)
     sun_crown_ratio <- sun_crown_length / crown_length
-    #get crown_slenderness_ratio (max_radius / crown_length)
-    crown_slenderness_ratio <- max_radius / crown_length
+    # Match the downstream analysis: divide the reported, rounded values.
+    reported_crown_length <- round(crown_length, 2)
+    reported_max_radius <- round(max_radius, 2)
+    if (!is.finite(reported_max_radius) || reported_max_radius <= 0) {
+      warning("Cannot compute crown slenderness: reported crown radius is not positive.")
+      crown_slenderness_ratio <- NA_real_
+    } else {
+      crown_slenderness_ratio <- reported_crown_length / reported_max_radius
+    }
     #get hd ratio (tree height / DBH)
     hd_ratio <- tree_data$tree_height[tree_data$TreeID == this_id] /
       tree_data$DBH[tree_data$TreeID == this_id]
@@ -196,26 +204,17 @@ crown_ratios <- function(
 
     #extend tree_data with results
     tree_data$hd_ratio[tree_data$TreeID == this_id] <- round(hd_ratio, 2)
-    tree_data$crown_length[tree_data$TreeID == this_id] <- round(
-      crown_length,
-      2
-    )
+    tree_data$crown_length[tree_data$TreeID == this_id] <- reported_crown_length
     tree_data$crown_depth_ratio[tree_data$TreeID == this_id] <- round(
       crown_depth_ratio,
       2
     )
-    tree_data$crown_slenderness_ratio[tree_data$TreeID == this_id] <- round(
-      crown_slenderness_ratio,
-      2
-    )
+    tree_data$crown_slenderness_ratio[tree_data$TreeID == this_id] <- crown_slenderness_ratio
     tree_data$top_heaviness[tree_data$TreeID == this_id] <- round(
       top_heaviness,
       2
     )
-    tree_data$crown_max_radius[tree_data$TreeID == this_id] <- round(
-      max_radius,
-      2
-    )
+    tree_data$crown_max_radius[tree_data$TreeID == this_id] <- reported_max_radius
     tree_data$sun_crown_ratio[tree_data$TreeID == this_id] <- round(
       sun_crown_ratio,
       2

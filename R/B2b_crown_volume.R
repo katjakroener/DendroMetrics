@@ -1,6 +1,44 @@
-# Draft description (review against code):
-# Crown volume asymmetry was quantified by partitioning the crown points into eight cardinal sectors, with the stem base and the stem position at crown centroid height as the origin, and into ten equal-thickness layers along tree height and crown length.
-# For each partitioning scheme, partition volumes were derived from sector or layer alphashapes (alpha = 1) and summarized by their coefficient of variation (CV).
+# Reproduce the five CVs calculated downstream in the original analysis.
+# Missing partitions are treated as zero; this can also hide unavailable data.
+add_analysis_volume_cvs <- function(data) {
+  sectors <- c("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+  partitions <- list(
+    crown_vol_cardinal_sb_cv = paste0("crown_vol_", sectors),
+    crown_vol_cardinal_shcc_cv = paste0("crown_vol_shcc_", sectors),
+    crown_vol_cardinal_cc_cv = paste0("crown_vol_centroid_", sectors),
+    crown_vol_th_cv = paste0("crown_vol_th_layer_", 1:10),
+    crown_vol_ch_cv = paste0("crown_vol_ch_layer_", 1:10)
+  )
+
+  for (output in names(partitions)) {
+    columns <- partitions[[output]]
+    absent <- setdiff(columns, names(data))
+    if (length(absent)) {
+      warning(sprintf(
+        "%s: missing partition columns treated as zero: %s",
+        output, paste(absent, collapse = ", ")
+      ))
+    }
+    values <- matrix(NA_real_, nrow = nrow(data), ncol = length(columns))
+    present <- which(columns %in% names(data))
+    if (length(present)) {
+      values[, present] <- as.matrix(data[, columns[present], drop = FALSE])
+    }
+    values[is.na(values)] <- 0
+    means <- rowMeans(values)
+    deviations <- apply(values, 1, stats::sd)
+    data[[output]] <- ifelse(means == 0, NA_real_, deviations / means)
+  }
+  data
+}
+
+#' Crown volume asymmetry was quantified by partitioning crown points into eight
+#' cardinal sectors around the crown centroid and the stem position at crown
+#' centroid height. Partition volumes were derived from sector alpha shapes
+#' (workflow alpha = 1) and summarized by their coefficient of variation (CV).
+#' This function also adds analysis-style CVs for stem-base sectors and height
+#' layers. Missing partitions are treated as zero for these analysis-style CVs;
+#' the existing rounded CVs use different missing-value handling.
 crown_volume_asymmetry2 <- function(
   tree_list = tree_list,
   data = NULL,
@@ -249,6 +287,8 @@ crown_volume_asymmetry2 <- function(
       }
     )
   }
+
+  data <- add_analysis_volume_cvs(data)
 
   #if columns stem_range_z_min and contribution_branch exist, reorder columns to have all between those two in the end
   if (all(c("stem_range_z_min", "contribution_branch") %in% colnames(data))) {

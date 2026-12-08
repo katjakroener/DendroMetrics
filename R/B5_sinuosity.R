@@ -2,14 +2,22 @@
 ## B5 Crown sinuosity ##
 ########################
 
-# TODO: Adapt crown base stem centre computation
-
 #' Function to compute crown sinuosity for each tree in the list. Sinuosity is
-#' defined as the sum of distances from the convex hull center of each slice to
-#' the main symmetry axis (line from crown base centre to crown centre) divided
-#' by the total crown length. The function computes the crown base centre as the
-#' mean of points in a slice below the crown base height (CBH) and uses the
-#' crown centre computed in the previous function.
+#' defined as the sum of horizontal distances from each slice's convex-hull
+#' vertex mean to its orthogonal projection on the axis, divided by the vertical
+#' extent of crown points. The axis runs from the mean XY of input points in the
+#' inclusive CBH +/- cb_slice_width band, at Z = CBH, to the previously computed
+#' crown centroid. This point mean is not necessarily the stem center. Axis
+#' azimuth is clockwise from +Y toward +X, matching stem lean (north-based when
+#' +Y is north and +X is east).
+#' Crown sinuosity follows Martin-Ducup et al. (2016;
+#' https://doi.org/10.1016/j.foreco.2016.04.047). The zenith angle of the
+#' symmetry axis describes crown lean magnitude. In the workflow, the crown is
+#' divided into 0.5-m slices along the axis; each horizontal distance is rounded
+#' to 0.01 m before summing. In the study, crown sinuosity scaled linearly with
+#' crown lateral extent (Spearman's rho = 0.81), so it was scaled by maximum
+#' crown radius to remove this size effect. This downstream step is not
+#' calculated here.
 #'
 #' @param tree_list List of LAS files for individual trees to be processed.
 #' Each LAS file should contain point cloud data with columns `X`, `Y`, `Z`.
@@ -18,8 +26,8 @@
 #' `crown_centre_3D_Y`, `crown_centre_3D_Z`). The function will add new columns
 #' for the computed main axis zenith, azimuth, and sinuosity. The `TreeID`
 #' column must match the names of `tree_list`.
-#' @param cb_slice_width Numeric (meters). Half-bandwidth for slicing points
-#' around the crown base to compute the crown base centre (default: 0.2).
+#' @param cb_slice_width Numeric (meters). Half-width of the CBH band used for
+#' the axis-base XY mean (default: 0.2).
 #' @param sinuosity_slice_width Numeric (meters). Width of slices along the
 #' symmetry axis for computing the convex hull and distances (default: 0.5).
 #' @param verbose Logical flag indicating whether to print progress messages
@@ -30,8 +38,6 @@
 #' @export
 #'
 #' @examples
-# Draft description (review against code):
-# Crown sinuosity was computed following Martin-Ducup et al. (2016). First, a symmetry axis is defined as the line connecting the crown base centre and the crown centroid. From the symmetry axis, the zenith angle was extracted to describe the crown lean magnitude. The crown was then divided into 10-cm slices along the axis. Crown sinuosity was computed as the cumulative distance of the convex hull centres of all slices to the symmetry axis, normalized by crown length. Since crown sinuosity scaled linearly with the crown lateral extent (Spearman’s ρ = 0.81)  we scaled it by the maximum crown radius to remove this size effect.
 compute_sinuosity <- function(
   tree_list = NULL,
   tree_data = NULL,
@@ -74,10 +80,12 @@ compute_sinuosity <- function(
     ## Get tree points from list ---
     tree_points <- tree_list[[i]]
 
-    ## get slice below cbh ---
+    ## get inclusive band around cbh ---
     cb_slice <- tree_points[
       tree_points$Z >=
-        (tree_data$cbh[tree_data$TreeID == this_id] - cb_slice_width),
+        (tree_data$cbh[tree_data$TreeID == this_id] - cb_slice_width) &
+        tree_points$Z <=
+          (tree_data$cbh[tree_data$TreeID == this_id] + cb_slice_width),
     ]
 
     #if there are not enough points in the slice, skip to next tree
@@ -92,7 +100,7 @@ compute_sinuosity <- function(
       next
     }
 
-    #compute stem centre at crown base
+    # Alternative stem-circle estimate (not used):
     #cb_circle <- CspStandSegmentation::ransac_circle_fit(data =
     #                        as.data.frame(cb_slice@data[, c("X", "Y")]),
     #                        n_iterations = 1000)
@@ -127,7 +135,7 @@ compute_sinuosity <- function(
 
     ## compute zenith and azimuth ---
     zenith <- acos(v_norm[3]) * 180 / pi
-    azimuth <- (atan2(v_norm[2], v_norm[1]) * 180 / pi) %% 360
+    azimuth <- (atan2(v_norm[1], v_norm[2]) * 180 / pi) %% 360
 
     ## get crown points (points above cbh) ---
     crown_pts <- tree_points[
@@ -158,15 +166,21 @@ compute_sinuosity <- function(
       perm <- c(seq(1, n, by = 2), seq(2, n, by = 2))
       cols <- cols[perm]
 
-      plot3d(
+      rgl::plot3d(
         crown_pts@data$X,
         crown_pts@data$Y,
         crown_pts@data$Z,
         col = cols[slice_fac]
       )
       #add points for cb centre and crown centre
-      points3d(cb_centre[1], cb_centre[2], cb_centre[3], col = "red", size = 10)
-      points3d(
+      rgl::points3d(
+        cb_centre[1],
+        cb_centre[2],
+        cb_centre[3],
+        col = "red",
+        size = 10
+      )
+      rgl::points3d(
         crown_centre$crown_centre_3D_X,
         crown_centre$crown_centre_3D_Y,
         crown_centre$crown_centre_3D_Z,
@@ -174,7 +188,7 @@ compute_sinuosity <- function(
         size = 10
       )
       #add symmetry axis line
-      lines3d(
+      rgl::lines3d(
         x = c(cb_centre[1], crown_centre$crown_centre_3D_X),
         y = c(cb_centre[2], crown_centre$crown_centre_3D_Y),
         z = c(cb_centre[3], crown_centre$crown_centre_3D_Z),
@@ -237,45 +251,44 @@ compute_sinuosity <- function(
       hull_points <- slice_pts@data[unique(as.vector(hull_indices)), .(X, Y, Z)]
       hull_center <- colMeans(hull_points)
 
-      ##get point on axis on same height as slice
-      # Compute the projection of the hull center point onto the line defined by
+      ## Compute the projection of the hull center point onto the line defined by
       # the crown base and v_norm vector (symmetry axis)
       t <- sum((hull_center - as.numeric(cb_centre)) * v_norm)
 
-      #compute the axis point at the same height as the hull center
+      # The projected point need not be at the hull center's height.
       axis_point <- as.numeric(cb_centre) + t * v_norm
 
       #if i = 1 and j = 5, plot crown points, hull, hull center, axis point, and line
       #from hull center to axis point
       if (i == 1 & j == 5) {
-        plot3d(
+        rgl::plot3d(
           crown_pts@data$X,
           crown_pts@data$Y,
           crown_pts@data$Z,
           col = "lightblue"
         )
-        points3d(
+        rgl::points3d(
           hull_points$X,
           hull_points$Y,
           hull_points$Z,
           col = "blue",
           size = 8
         )
-        points3d(
+        rgl::points3d(
           hull_center[1],
           hull_center[2],
           hull_center[3],
           col = "red",
           size = 10
         )
-        points3d(
+        rgl::points3d(
           axis_point[1],
           axis_point[2],
           axis_point[3],
           col = "green",
           size = 10
         )
-        lines3d(
+        rgl::lines3d(
           x = c(hull_center[1], axis_point[1]),
           y = c(hull_center[2], axis_point[2]),
           z = c(hull_center[3], axis_point[3]),
