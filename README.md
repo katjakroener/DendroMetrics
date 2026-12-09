@@ -1,6 +1,6 @@
 # DendroMetrics
 
-**WORK IN PROGRESS:** Repository to calculate individual-tree
+Repository to calculate individual-tree
 morphological metrics (such as crown asymmetry and stem lean) and environmental
 drivers (such as competition and terrain) from LAS/LAZ point clouds.
 The methods descriptions reflect the current implementation; they do not by
