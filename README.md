@@ -26,6 +26,8 @@ run the sections in order, or source the file:
 source("Scripts/run_example.R")
 ```
 
+On the test machine, the complete example took approximately 11 minutes. Runtime depends on hardware, point-cloud size and whether neighbourhood analyses are included (structural neighbour identification uses most of that time).
+
 This example requires the R dependencies, Torch's native runtime, and an
 installation of the Stem Inventory Branch of `CspStandSegmentation`. 
 An experimental setup installs missing packages in a separate library. 
