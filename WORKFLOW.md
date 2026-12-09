@@ -1,9 +1,9 @@
 # DendroMetrics workflow
 
 This guide summarizes the preparation and computation sequence. For the
-prepared example, see [README.md](../README.md) and
-[`run_example.R`](run_example.R). For metric definitions, see
-[METHODS.md](../METHODS.md).
+prepared example, see [README.md](README.md) and
+[`run_example.R`](Scripts/run_example.R). For metric definitions, see
+[METHODS.md](METHODS.md).
 
 ## Before starting
 
@@ -33,7 +33,7 @@ Provide either a plot-level LAS/LAZ point cloud with a `TreeID` field, or
 individual-tree LAS/LAZ files named like `Dataset_Plot_Species_TreeID.las`.
 Where applicable, provide `TreeID_exclude.csv` for IDs to exclude. Ground IDs
 have special handling during splitting and normalization; check the comments in
-[`A_Data_Preparation.R`](A_Data_Preparation.R) and [`run_example.R`](run_example.R)
+[`A_Data_Preparation.R`](Scripts/A_Data_Preparation.R) and [`run_example.R`](Scripts/run_example.R)
 before using exclusions.
 
 ## Sequence for new data
