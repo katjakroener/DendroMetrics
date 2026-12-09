@@ -8,8 +8,10 @@ themselves establish scientific validation.
 
 The [metrics and neighborhood methods](METHODS.md)
 describe metric computation and neighbour identification.
-The [workflow guide](Scripts/WORKFLOW.md) outlines the preparation and
+The [workflow guide](WORKFLOW.md) outlines the preparation and
 computation sequence.
+The [output data dictionary](DATA_DICTIONARY.md) describes the columns in the
+main metrics and driver output tables.
 
 
 ## Running the example
@@ -38,7 +40,7 @@ before running the example. Run them again in later fresh sessions to select the
 separate library. On Windows, the isolated setup and both plots worked when
 launched through Positron, although setup required a restart; shell-launched R
 exited abnormally on the test machine. A one-pass clean installation and other
-systems remain unverified. See `Scripts/WORKFLOW.md` for details.
+systems remain unverified. See `WORKFLOW.md` for details.
 
 The first stem run downloads a verified model checkpoint. Internet access and a
 C++ build toolchain (Rtools on Windows) are required for installation. Restart
