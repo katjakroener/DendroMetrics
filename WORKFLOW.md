@@ -16,7 +16,8 @@ prepared example, see [README.md](README.md) and
 - If the stem model checkpoint is not cached or otherwise configured, the first
   stem-metric run downloads a pinned copy and verifies its checksum. This requires
   internet access and the R package `digest`.
-- Choose a fresh working directory for each run. Existing outputs are generally
+- Use a fresh working directory for each run. The example generates and reports
+  a new `Example/Data_copy_*` path automatically. Existing outputs are generally
   protected by default, but a failed run can leave partial files. Structural
   neighbour results require a fresh directory even when overwrite is enabled.
 

@@ -16,9 +16,10 @@ main metrics and driver output tables.
 
 ## Running the example
 
-`Scripts/run_example.R` is a section-by-section workflow, including out-commented
-manual preparation steps. It copies `Example/Data` to `Example/Data_copy`, install packages,
-then computes metrics for the plots in its list. From the repository root in R,
+`Scripts/run_example.R` is a section-by-section workflow, including commented
+manual preparation steps. It copies `Example/Data` to a new, automatically named
+`Example/Data_copy_*` working directory, reports that path, and computes metrics
+for the plots in its list. Existing working directories are left untouched. From the repository root in R,
 run the sections in order, or source the file:
 
 ```r
@@ -46,8 +47,8 @@ The first stem run downloads a verified model checkpoint. Internet access and a
 C++ build toolchain (Rtools on Windows) are required for installation. Restart
 R before switching between incompatible CSP versions.
 
-If a run stops, partial files remain in the working folder;
-choose a new working path to retry. The preparation steps in `run_example.R` are
+If a run stops, partial files remain in the working folder; rerun the path setup
+section to generate a fresh path before retrying. The preparation steps in `run_example.R` are
 commented out: for new data, select and adapt them deliberately, in order.
 
 ## Example data contributors

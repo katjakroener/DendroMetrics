@@ -30,8 +30,9 @@ setup_example()
 # 3. B Compute individual-tree metrics and, for plot data, drivers.
 
 ## Set up paths and plot selections
-## Choose a new path for each run; the script will copy the inputs there.
-DATA_DIR <- "Example/Data_copy"
+## Generate a fresh path for each run; the script will copy the inputs there.
+## Alternatively, replace this with a path that does not already exist.
+DATA_DIR <- tempfile(pattern = "Data_copy_", tmpdir = "Example")
 
 example <- list(
   input_dir = "Example/Data", # untouched example inputs
@@ -58,11 +59,20 @@ library(dplyr)
 source("Scripts/A_Data_Preparation.R")
 source("Scripts/B_Metrics_Computation.R")
 
-## Copy the data once. For another run, choose a different working directory.
+## Copy the data once. For another run, rerun the path setup above.
 if (file.exists(example$work_dir) || dir.exists(example$work_dir)) {
-  stop("Choose a new working directory: ", example$work_dir)
+  stop(
+    "Working directory already exists; rerun the path setup for a new one: ",
+    example$work_dir
+  )
 }
-dir.create(example$work_dir, recursive = TRUE)
+if (!dir.create(example$work_dir, showWarnings = FALSE)) {
+  stop(
+    "Could not create working directory; check permissions or rerun the path setup: ",
+    example$work_dir
+  )
+}
+message("Example working directory: ", example$work_dir)
 if (
   !all(file.copy(
     list.files(example$input_dir, full.names = TRUE),
@@ -221,3 +231,6 @@ tryCatch(
   },
   finally = options(device = old_device)
 )
+
+# Get path to saved example results
+normalizePath(example$work_dir)
