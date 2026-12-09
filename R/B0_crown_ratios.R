@@ -27,9 +27,8 @@
 #' distance from the maximum crown radius point to the tree top) to the total
 #' crown length.
 #'
-#' Crown ratios were calculated based on the manually annotated crown base
-#' heights, together with previously computed tree heights and maximum crown
-#' radii. In the workflow, the maximum horizontal crown radius is the maximum
+#' Crown ratios use manually annotated crown base heights and supplied tree
+#' heights. In the workflow, the maximum horizontal crown radius is the maximum
 #' distance of crown points above the crown base from the mean XY position of
 #' points in the CBH band. The band is centred on min(Z) + CBH, has a half-width
 #' of 0.2 m and uses strict bounds and complete, unique XYZ points.

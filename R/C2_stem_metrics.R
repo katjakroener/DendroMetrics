@@ -258,23 +258,7 @@ predict_stem_at_height <- function(line_fit, height) {
   line_fit$predict_xy(height)
 }
 
-#' Clean fitted stem circles by removing outliers based on radius and
-#' XY jumps. Circles with a radius below a threshold (based on IQR of
-#' reference circles) and a relative threshold (e.g., 75% of the maximum
-#' radius in the lower part of the stem) are flagged for removal. Additionally,
-#' circles with large XY jumps between consecutive slices (based on a MAD-based
-#' threshold) are also flagged for removal, but only in the lower part of the stem.
-#' The function returns a list containing the original data with flags, the
-#' cleaned data, and the original z0 value.
-#'
-#' The z-based thresholds for radius and jump checks can be tuned by adjusting the
-#' `z_check_frac`, `z_ref_lower`, and `z_ref_upper` parameters, which define the
-#' fractions of the stem height used for the checks and reference calculations.
-#'
-#' The IQR multiplier for radius outlier detection and the multiplier for jump
-#' detection can be adjusted using the `iqr_mult` and `jump_mult` parameters,
-#' respectively.
-#' The circle fits were filtered to remove implausible estimates near the stem
+#' Clean fitted stem circles by filtering implausible estimates near the stem
 #' base using two criteria. Radii in the lowest 10% of stem slices were compared
 #' with a reference section between 10% and 30% of stem height and removed if
 #' below both Q1 minus the IQR multiplied by the chosen factor and 75% of the
@@ -283,6 +267,9 @@ predict_stem_at_height <- function(line_fit, height) {
 #' lateral shifts between consecutive circle centres were removed if they
 #' exceeded the median distance plus three times the median absolute deviation.
 #' This lateral-shift filter was applied only to the lowest three circles.
+#' The height fractions and multipliers can be adjusted through the function
+#' parameters. The returned list contains the original flagged data, cleaned
+#' circles and original base height.
 #'
 #' @param circle_df Data frame containing fitted stem circles with columns
 #' `center_x`, `center_y`, and `slice_z`.

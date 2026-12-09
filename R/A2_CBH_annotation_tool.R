@@ -5,8 +5,17 @@
 #' Shiny App to manually annotate CBH (and secondary CBH) on normalized
 #' individual tree point clouds.
 
-# methods description draft
-#Crown base height, secondary crown base height, stem height, and the height of the lowest dead branch (for conifers) were manually annotated for all sample trees and their proximity neighbours. The primary crown base height was defined as the lowest point of the primary live crown and used to extract crown points as points above this height for the computation of all further crown-related space exploration metrics. Similarly, the secondary crown base height was defined as the lowest point of the secondary live crown. For trees with a secondary crown of relevant size, the secondary crown base height was used to extract crown points. Stem height was defined for broadleaved trees as the height of the first stem bifurcation, or, alternatively, as the height at which the diameter of the primary branches reached approximately one third of the stem diameter or the stem diameter fell below approximately 7 cm. For conifers, the latter criterion was generally applicable, but stem height was not used in subsequent analyses because within-crown point cloud quality was insufficient in most cases.
+#' Crown base height, secondary crown base height, stem height and the height of
+#' the lowest dead branch (for conifers) were manually annotated for sample
+#' trees and proximity neighbours. The primary and secondary crown base heights
+#' were defined as the lowest points of the respective live crowns. For trees
+#' with a secondary crown of relevant size, its base height was used to extract
+#' crown points. For broadleaved trees, stem height was the first bifurcation or
+#' the height where primary branches reached approximately one third of the stem
+#' diameter or the stem diameter fell below approximately 7 cm. The latter
+#' criterion was generally applicable to conifers, but stem height was not used
+#' in subsequent analyses because within-crown point cloud quality was often
+#' insufficient. The lowest dead branch delineated the dead-branch zone.
 
 ## Shiny App to click CBH ------------------------------------------------------
 

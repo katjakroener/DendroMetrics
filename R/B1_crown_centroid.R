@@ -2,22 +2,17 @@
 ## B1 Compute crown centroid ##
 ###############################
 
-#' Compute crown centroid (3D) for individual tree point clouds (normalized &
-#' downsampled).
-#' The 3D crown centre is the centroid of all crown points in 3D space, which
-#' were downsampled via farthest point sampling (FPS) to ensure an even
-#' distribution of points across the crown.
-
 ## Function to compute crown centre for individual tree point clouds -----------
 
-#' Compute crown centre (3D) for individual tree point clouds (normalized & downsampled)
-#' The crown centroid was calculated as the mean of the 3D coordinates of the
-#' downsampled crown points.
+#' Compute crown centroid (3D) for normalized individual tree point clouds.
+#' The crown centroid is the mean XYZ position of points at or above crown base
+#' height. In the workflow, point clouds are downsampled beforehand by farthest
+#' point sampling (FPS) to obtain a more even point distribution.
 #'
 #' @param tree_list List of LAS files for individual trees to be processed.
 #' @param cbh_data Data frame containing crown base height (CBH)
 #' information for each tree. The data frame should have columns "TreeID" and
-#' "cbh". If NULL (default), all points above cbh will be considered as crown points.
+#' "cbh". Required; points at or above cbh are considered crown points.
 #' @param store_poly Logical flag indicating whether to store the computed crown
 #' projection area polygons in a list (default: FALSE).
 #' @param plot_crown Logical flag indicating whether to plot the crown projection

@@ -3,22 +3,19 @@
 **WORK IN PROGRESS:** Repository to calculate individual-tree
 morphological metrics (such as crown asymmetry and stem lean) and environmental
 drivers (such as competition and terrain) from LAS/LAZ point clouds.
-Manuscript-derived comments are draft descriptions to be reviewed against the
-code, not evidence of scientific equivalence.
+The methods descriptions reflect the current implementation; they do not by
+themselves establish scientific validation.
 
 The [metrics and neighborhood methods](METHODS.md)
-gives descriptions for metric computation and neighbour identification alongside implementation notes.
+describe metric computation and neighbour identification.
+The [workflow guide](Scripts/WORKFLOW.md) outlines the preparation and
+computation sequence.
 
-## Current SB_1 check
-
-The prepared SB_1 metrics and drivers workflow produced both output tables for
-sample trees 11 and 16. In a shell-launched Windows R run, the process exited
-with status `-1073741819` after completion; the cause remains unresolved.
 
 ## Running the example
 
-`Scripts/run_example.R` is a section-by-section workflow, including commented
-manual preparation steps. It copies `Example/Data` to `Example/Data_copy`,
+`Scripts/run_example.R` is a section-by-section workflow, including out-commented
+manual preparation steps. It copies `Example/Data` to `Example/Data_copy`, install packages,
 then computes metrics for the plots in its list. From the repository root in R,
 run the sections in order, or source the file:
 
@@ -26,17 +23,10 @@ run the sections in order, or source the file:
 source("Scripts/run_example.R")
 ```
 
-Alternatively, use `Rscript --vanilla Scripts/run_example.R` from a terminal in
-the repository root. Results and intermediates are written to the corresponding
-plot folders under `Example/Data_copy`. For another run, change `DATA_DIR` in
-the script to a new path outside `Example/Data`. Allow disk space for the input
-copy and results. SB_1 computes tree metrics and plot-level drivers for trees 11
-and 16; SB_2 computes tree metrics for five sample trees, without plot-level
-drivers.
-
-This example requires the R dependencies, Torch's native runtime, and a
-stem-compatible `CspStandSegmentation`. An experimental setup installs missing
-packages in a separate library. From the repository root in a fresh R session:
+This example requires the R dependencies, Torch's native runtime, and an
+installation of the Stem Inventory Branch of `CspStandSegmentation`. 
+An experimental setup installs missing packages in a separate library. 
+From the repository root in a fresh R session:
 
 ```r
 source("Scripts/setup_example.R")
@@ -57,3 +47,11 @@ R before switching between incompatible CSP versions.
 If a run stops, partial files remain in the working folder;
 choose a new working path to retry. The preparation steps in `run_example.R` are
 commented out: for new data, select and adapt them deliberately, in order.
+
+## Example data contributors
+
+The Schönberg example data were contributed by Christopher Morhart
+([ORCID](https://orcid.org/0000-0003-1874-5011)), Julian Frey
+([ORCID](https://orcid.org/0000-0001-7895-702X)), Rafael Bohn Reckziegel
+([ORCID](https://orcid.org/0000-0001-8781-1970)),
+and Katja Kröner ([ORCID](https://orcid.org/0009-0001-9896-8057)).

@@ -332,13 +332,15 @@ identify_proximity_neighbors <- function(
 #' vertical slices, and slices with fewer than five points per tree are ignored.
 #' For each slice, the horizontal centroids define a local axis. The outer crown
 #' contour of each tree is approximated by a 2D convex hull, whose sampled
-#' boundary points are projected onto the axis. A slice is unobstructed if its
-#' minimum signed projected difference is at most the distance threshold and
-#' no more than five other-tree points lie in the corridor between centroids.
+#' boundary points inside the corridor between the centroids are projected onto
+#' the axis from focal to neighbor. The minimum signed difference is the smallest
+#' neighbor projection minus the largest focal projection. A slice qualifies if
+#' this difference is at most the threshold and no more than five other-tree
+#' points lie in the corridor. Negative differences indicate overlap of the
+#' projected ranges, not necessarily two-dimensional crown overlap.
 #' A pair is retained if enough slices qualify. The workflow uses 0.5-m slices,
 #' a 3-m threshold, a 2-m-wide corridor and at least ten qualifying slices.
-#' The lower-level default is three slices. Signed differences can be negative;
-#' they should not be interpreted as conventional absolute separation.
+#' The lower-level default is three slices.
 #'
 #' @param focal_id The TreeID of the focal tree for which structural neighbors
 #' are being identified.
